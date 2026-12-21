@@ -1,0 +1,33 @@
+# ===== 安全：真实密钥，绝不提交 =====
+.env
+*.env.local
+**/.env
+!**/.env.example
+
+# ===== 运行缓存 =====
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# ===== 运行时生成的项目数据（非代码） =====
+cinemind/data/projects/
+
+# ===== 生成的媒体文件（视频/图片大文件） =====
+generated-videos/
+*.mp4
+*.mov
+*.avi
+
+# ===== 打包产物 =====
+*.zip
+
+# ===== 编辑器/系统 =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CineMind AI — 影视创作智能体</title>
+<style>
+  :root{
+    --bg:#0b0e13; --panel:#111620; --panel-2:#161d29; --line:#242d3d;
+    --ink:#e8edf6; --ink-2:#9aa7bd; --ink-3:#66748c;
+    --accent:#d8a657; --accent-2:#7aa2f7;
+    --pass:#4ade80; --fail:#f87171; --risk:#fbbf24; --unknown:#94a3b8;
+    --radius:12px; --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px;height:100vh;overflow:hidden}
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .app{display:grid;grid-template-rows:52px 1fr;height:100vh}
+
+  /* ---------- 顶栏 ---------- */
+  header{display:flex;align-items:center;gap:16px;padding:0 18px;
+    border-bottom:1px solid var(--line);background:var(--panel)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.5px}
+  .brand-mark{width:26px;height:26px;border:1px solid var(--accent);border-radius:7px;
+    display:grid;place-items:center;color:var(--accent);font-size:13px;font-family:var(--mono)}
+  .brand small{color:var(--ink-3);font-weight:400;font-size:11px;letter-spacing:0}
+  .top-spacer{flex:1}
+  .health{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-2)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--unknown)}
+  .dot.on{background:var(--pass);box-shadow:0 0 8px rgba(74,222,128,.5)}
+  .dot.warn{background:var(--risk)}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:11px;color:var(--ink-2)}
+
+  /* ---------- 三栏 ---------- */
+  .main{display:grid;grid-template-columns:224px minmax(420px,1fr) 316px;min-height:0}
+  .side{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .side.right{border-right:none;border-left:1px solid var(--line)}
+  .side-head{padding:14px 14px 10px;font-size:11px;letter-spacing:1.2px;color:var(--ink-3);
+    text-transform:uppercase;display:flex;align-items:center;justify-content:space-between}
+  .side-head button{background:none;border:1px solid var(--line);border-radius:6px;
+    color:var(--ink-2);padding:3px 8px;font-size:12px}
+  .side-head button:hover{border-color:var(--accent);color:var(--accent)}
+
+  .proj-list{overflow:auto;padding:0 8px 12px;flex:1}
+  .proj{display:flex;flex-direction:column;gap:4px;padding:10px 11px;border-radius:9px;
+    cursor:pointer;border:1px solid transparent;margin-bottom:4px}
+  .proj:hover{background:var(--panel-2)}
+  .proj.active{background:var(--panel-2);border-color:var(--accent)}
+  .proj .t{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .proj .m{font-size:10px;color:var(--ink-3);font-family:var(--mono)}
+  .empty{color:var(--ink-3);font-size:12px;padding:12px;text-align:center;line-height:1.7}
+
+  /* ---------- 对话区 ---------- */
+  .chat{display:flex;flex-direction:column;min-width:0;min-height:0;background:#0d1118}
+  .chat-head{padding:12px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .chat-head h2{margin:0;font-size:14px;font-weight:600}
+  .chat-head .sub{font-size:11px;color:var(--ink-3)}
+  .messages{flex:1;overflow:auto;padding:24px 22px;display:flex;flex-direction:column;gap:18px}
+  .msg{max-width:88%;line-height:1.75}
+  .msg.user{align-self:flex-end;background:var(--panel-2);border:1px solid var(--line);
+    padding:10px 14px;border-radius:12px 12px 3px 12px}
+  .msg.ai{align-self:flex-start;width:100%;max-width:100%}
+  .msg .who{font-size:10px;letter-spacing:1px;color:var(--ink-3);margin-bottom:7px;text-transform:uppercase}
+  .bubble{background:var(--panel);border:1px solid var(--line);border-radius:3px 12px 12px 12px;
+    padding:16px 18px;white-space:pre-wrap;word-break:break-word;font-size:13px}
+  .bubble h1,.bubble h2,.bubble h3{color:var(--accent);font-size:14px;margin:14px 0 6px}
+  .bubble h1:first-child,.bubble h2:first-child{margin-top:0}
+  .bubble code{font-family:var(--mono);background:#0a0d12;padding:1px 5px;border-radius:4px;font-size:12px}
+  .bubble ul{padding-left:18px;margin:6px 0}
+  .verdict-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+  .v{font-family:var(--mono);font-size:10px;padding:3px 8px;border-radius:5px;border:1px solid}
+  .v.PASS{color:var(--pass);border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.08)}
+  .v.FAIL{color:var(--fail);border-color:rgba(248,113,113,.35);background:rgba(248,113,113,.08)}
+  .v.RISK{color:var(--risk);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.08)}
+  .v.UNKNOWN{color:var(--unknown);border-color:rgba(148,163,184,.3);background:rgba(148,163,184,.07)}
+  .honest{margin-top:10px;padding:8px 11px;border-left:2px solid var(--accent);
+    background:rgba(216,166,87,.06);color:var(--ink-2);font-size:11px;line-height:1.6}
+  .thinking{color:var(--ink-3);font-size:12px;display:flex;align-items:center;gap:8px}
+  .spin{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);
+    border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  /* ---------- 实时进度条 ---------- */
+  .progress-track{margin-top:9px;height:4px;border-radius:3px;background:var(--line);
+    overflow:hidden;max-width:420px}
+  .progress-fill{height:100%;width:4%;border-radius:3px;
+    background:linear-gradient(90deg,var(--accent),#e6b870);transition:width .6s ease}
+  .progress-meta{margin-top:5px;color:var(--ink-3);font-size:10px;letter-spacing:.02em}
+
+  /* ---------- 输入区 ---------- */
+  .composer{border-top:1px solid var(--line);padding:12px 18px 14px;background:var(--panel)}
+  .composer textarea{width:100%;height:68px;resize:none;background:#0a0d12;
+    border:1px solid var(--line);border-radius:9px;padding:11px 13px;outline:none;font-size:13px;line-height:1.5}
+  .composer textarea:focus{border-color:var(--accent)}
+  .composer textarea::placeholder{color:var(--ink-3)}
+  .tools{display:flex;align-items:center;gap:8px;margin-top:9px}
+  .tools .spacer{flex:1}
+  .chip{font-size:11px;color:var(--ink-3);border:1px dashed var(--line);
+    border-radius:6px;padding:5px 9px;cursor:not-allowed}
+  .toggle{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-2);cursor:pointer}
+  .toggle input{accent-color:var(--accent)}
+  select{background:#0a0d12;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11px;outline:none}
+  .send{background:var(--accent);color:#17120a;border:none;border-radius:7px;
+    padding:7px 18px;font-weight:700;font-size:12px}
+  .send:disabled{opacity:.45;cursor:not-allowed}
+  .hint{font-size:10px;color:var(--ink-3);margin-top:7px}
+
+  /* ---------- 右侧面板 ---------- */
+  .tabs{display:flex;border-bottom:1px solid var(--line)}
+  .tab{flex:1;text-align:center;padding:10px 0;font-size:12px;color:var(--ink-3);
+    border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .panel-body{overflow:auto;padding:14px;flex:1}
+  .fact{border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-bottom:8px;background:var(--panel-2)}
+  .fact .k{font-family:var(--mono);font-size:11px;color:var(--ink-2);word-break:break-all}
+  .fact .v{font-size:12px;margin-top:4px;font-weight:600}
+  .fact .meta{font-size:10px;color:var(--ink-3);margin-top:5px;display:flex;gap:8px}
+  .lock{color:var(--accent);font-size:10px}
+  .check{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:11px}
+  .check .name{flex:1;color:var(--ink-2);word-break:break-all}
+  .check .detail{font-size:10px;color:var(--ink-3);margin-top:3px}
+  .report-head{font-size:11px;color:var(--ink-3);margin-bottom:10px;font-family:var(--mono)}
+  .version{padding:8px 10px;border-left:2px solid var(--line);margin-bottom:8px;font-size:11px;color:var(--ink-2)}
+  .version b{color:var(--ink)}
+
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;
+    place-items:center;z-index:50}
+  .modal-mask.show{display:grid}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    width:340px;padding:22px}
+  .modal h3{margin:0 0 14px;font-size:15px}
+  .modal input{width:100%;background:#0a0d12;border:1px solid var(--line);
+    border-radius:7px;padding:9px 11px;outline:none;margin-bottom:14px}
+  .modal .row{display:flex;gap:8px;justify-content:flex-end}
+  .modal button{border:1px solid var(--line);background:var(--panel-2);border-radius:7px;padding:7px 14px}
+  .modal button.primary{background:var(--accent);color:#17120a;border-color:var(--accent);font-weight:700}
+
+  @media(max-width:1100px){
+    .main{grid-template-columns:190px minmax(360px,1fr)}
+    .side.right{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="brand-mark">CM</div>
+      <div>CineMind AI <small>Grounded Creative Agent</small></div>
+    </div>
+    <div class="top-spacer"></div>
+    <div class="health">
+      <span class="dot" id="dot"></span>
+      <span id="healthText">正在检测环境…</span>
+    </div>
+    <div class="pill" id="rpmPill">— RPM</div>
+  </header>
+
+  <div class="main">
+    <!-- 左侧：项目 -->
+    <aside class="side">
+      <div class="side-head"><span>项目</span><button id="newBtn">＋ 新建</button></div>
+      <div class="proj-list" id="projList"><div class="empty">加载中…</div></div>
+    </aside>
+
+    <!-- 中间：对话 -->
+    <section class="chat">
+      <div class="chat-head">
+        <h2 id="chatTitle">未选择项目</h2>
+        <span class="sub" id="chatSub"></span>
+      </div>
+      <div class="messages" id="messages">
+        <div class="empty">选择或新建一个项目，然后输入你的创作想法。<br>例如：一个雨中竹林的古装女子，想要紧张感。</div>
+      </div>
+      <div class="composer">
+        <textarea id="input" placeholder="描述你的创作想法，或给出局部修改指令…（Enter 发送，Shift+Enter 换行）"></textarea>
+        <div class="tools">
+          <button class="chip" title="参考素材上传将在后续版本接入">＋ 参考素材</button>
+          <label class="toggle" title="按需开启：新上下文独立复审，免费模型下多等约 60 秒"><input type="checkbox" id="l2"> L2 独立审查</label>
+          <select id="mode">
+            <option value="execution">执行版</option>
+            <option value="director">导演版</option>
+            <option value="concise">精简版</option>
+          </select>
+          <div class="spacer"></div>
+          <button class="send" id="sendBtn">发送 →</button>
+        </div>
+        <div class="hint" id="hint">默认仅跑 L1 程序校验（秒级）。免费模型限速 1 次/分钟；勾选 L2 独立审查会多等约 60 秒。请勿重复提交。</div>
+      </div>
+    </section>
+
+    <!-- 右侧：事实 / 报告 / 历史 -->
+    <aside class="side right">
+      <div class="tabs">
+        <button class="tab active" data-tab="facts">项目事实</button>
+        <button class="tab" data-tab="checks">检查报告</button>
+        <button class="tab" data-tab="history">交付历史</button>
+      </div>
+      <div class="panel-body" id="panelBody">
+        <div class="empty">选择项目后显示</div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <h3>新建创作项目</h3>
+    <input id="projTitle" placeholder="项目标题，如：雨中竹林" maxlength="60">
+    <div class="row">
+      <button id="cancelNew">取消</button>
+      <button class="primary" id="confirmNew">创建</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let currentId = null, currentProject = null, lastDelivery = null;
+let activeTab = 'facts', busy = false;
+
+/* ---------- 工具 ---------- */
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function md(text){
+  return esc(text)
+    .replace(/^###\s+(.+)$/gm,'<h3>$1</h3>')
+    .replace(/^##\s+(.+)$/gm,'<h2>$1</h2>')
+    .replace(/^#\s+(.+)$/gm,'<h1>$1</h1>')
+    .replace(/^[-*]\s+(.+)$/gm,'<li>$1</li>')
+    .replace(/`([^`]+)`/g,'<code>$1</code>');
+}
+async function api(path, options={}){
+  const r = await fetch(path, {headers:{'Content-Type':'application/json'}, ...options});
+  let data;
+  try{ data = await r.json(); }catch(e){ data = {error:'响应不是合法 JSON'}; }
+  if(!r.ok) throw new Error(data.detail || data.error || ('HTTP '+r.status));
+  return data;
+}
+
+/* ---------- 健康检查 ---------- */
+async function health(){
+  try{
+    const h = await api('/api/health');
+    const ok = h.llm.key_configured && h.llm.profile_loaded && h.constitution_loaded;
+    $('dot').className = 'dot ' + (ok ? 'on' : 'warn');
+    $('healthText').textContent = ok ? '模型就绪 · ' + h.llm.model : '环境待配置（点击命令行 doctor 查看）';
+    $('rpmPill').textContent = h.llm.rate_limit_rpm + ' RPM';
+    $('hint').textContent = `当前限速 ${h.llm.rate_limit_rpm} 次/分钟；默认仅 L1 程序校验（秒级），勾选 L2 多等约 60 秒。请勿重复提交。`;
+  }catch(e){
+    $('healthText').textContent = '服务未连接';
+    $('dot').className = 'dot';
+  }
+}
+
+/* ---------- 项目列表 ---------- */
+async function loadProjects(){
+  const data = await api('/api/projects');
+  const box = $('projList');
+  if(!data.projects.length){ box.innerHTML = '<div class="empty">还没有项目<br>点击右上角「新建」开始</div>'; return; }
+  box.innerHTML = data.projects.map(p => `
+    <div class="proj ${p.id===currentId?'active':''}" data-id="${esc(p.id)}">
+      <div class="t">${esc(p.title)}</div>
+      <div class="m">${esc(p.id)} · ${p.fact_count} 事实 · ${p.history_count} 变更</div>
+    </div>`).join('');
+  box.querySelectorAll('.proj').forEach(el => el.onclick = () => selectProject(el.dataset.id));
+}
+
+async function selectProject(id){
+  currentId = id; lastDelivery = null;
+  currentProject = await api('/api/projects/'+encodeURIComponent(id));
+  $('chatTitle').textContent = currentProject.title;
+  $('chatSub').textContent = currentProject.id + ' · ' + (currentProject.brief?.duration ? currentProject.brief.duration+'s' : '未设定时长');
+  $('messages').innerHTML = '<div class="empty">已载入项目上下文。输入创作指令开始。</div>';
+  renderPanel();
+  loadProjects();
+}
+
+/* ---------- 右侧面板 ---------- */
+function renderPanel(){
+  if(!currentProject){ $('panelBody').innerHTML='<div class="empty">选择项目后显示</div>'; return; }
+  const body = $('panelBody');
+  if(activeTab==='facts'){
+    const fs = currentProject.facts || [];
+    const cs = currentProject.constraints || [];
+    body.innerHTML = `<div class="report-head">${fs.length} 条事实 · ${cs.length} 条约束</div>` +
+      (fs.length ? fs.map(f => `<div class="fact">
+        <div class="k">${esc(f.subject)}</div>
+        <div class="v">${esc(f.value ?? '(UNKNOWN)')}</div>
+        <div class="meta"><span>${esc(f.type)}</span><span>${esc(f.scope||'TARGET')}</span>
+        ${f.locked?'<span class="lock">[锁定]</span>':''}<span>来源: ${esc(f.source)}</span></div>
+      </div>`).join('') : '<div class="empty">项目暂无事实<br>AI 创作后可在对话中确认锁定</div>') +
+      (cs.length ? `<div class="report-head" style="margin-top:14px">硬约束</div>` + cs.map(c =>
+        `<div class="fact"><div class="k">${esc(c.target)}</div><div class="v" style="font-size:11px">${esc(c.rule)}</div>
+         <div class="meta"><span>${esc(c.severity)}</span><span>${esc(c.check_method)}</span></div></div>`).join('') : '');
+  } else if(activeTab==='checks'){
+    const checks = lastDelivery?.report?.checks || lastDelivery?.validation?.checks || [];
+    body.innerHTML = `<div class="report-head">${checks.length} 项检查 · 四态结论</div>` +
+      (checks.length ? checks.map(c => `<div class="check">
+        <span class="v ${esc(c.status)}">${esc(c.status)}</span>
+        <div><div class="name">${esc(c.name || c.check)}</div>
+        <div class="detail">${esc(c.detail || '')} ${c.layer?'· '+esc(c.layer):''}</div></div>
+      </div>`).join('') : '<div class="empty">尚无检查报告<br>发送一次创作指令后显示</div>') +
+      (lastDelivery?.honest_note ? `<div class="honest" style="margin-top:12px">${esc(lastDelivery.honest_note)}</div>` : '');
+  } else {
+    const hs = currentProject.history || [];
+    const outs = currentProject.outputs || [];
+    body.innerHTML = `<div class="report-head">${outs.length} 次交付 · ${hs.length} 条变更</div>` +
+      (outs.length ? outs.map((o,i) => `<div class="version">
+        <b>#${i+1} ${esc(o.status)}</b> · ${o.steps||0} 步 · L2 ${o.l2_review?'已执行':'未执行'}<br>
+        <span style="color:var(--ink-3)">${esc((o.text||'').slice(0,90))}…</span>
+      </div>`).join('') : '<div class="empty">暂无交付记录</div>') +
+      (hs.length ? `<div class="report-head" style="margin-top:10px">变更审计</div>` + hs.map(h =>
+        `<div class="version"><b>${esc(h.operation)}</b> ${esc(h.target)}<br>
+         <span style="color:var(--ink-3)">${esc(h.old)} → ${esc(h.new)}</span></div>`).join('') : '');
+  }
+}
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active'); activeTab = t.dataset.tab; renderPanel();
+});
+
+/* ---------- 创作 ---------- */
+async function send(){
+  if(busy) return;
+  if(!currentId){ alert('请先新建或选择一个项目'); return; }
+  const text = $('input').value.trim();
+  if(!text) return;
+  busy = true; $('sendBtn').disabled = true;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+  const withL2 = $('l2').checked;
+  wrap.innerHTML = `<div class="who">AI · CineMind</div>
+    <div class="thinking"><span class="spin"></span><span id="progressText">正在连接…</span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-meta" id="progressMeta"></div>`;
+  $('messages').appendChild(wrap); $('messages').scrollTop = 1e9;
+  $('input').value = '';
+
+  // 轮询后端真实进度（阶段来自 Agent 埋点，限速等待逐秒回报）
+  const STAGE_ORDER = ['context','llm','l1','l2','delivery','done'];
+  const timer = setInterval(async () => {
+    const el = document.getElementById('progressText');
+    if(!el) return;
+    try{
+      const p = await api('/api/progress/'+encodeURIComponent(currentId));
+      if(p.status === 'idle') return;
+      let txt = `${p.label}`;
+      if(p.stage === 'limit_wait' && p.wait_remaining > 0){
+        txt += ` · 约 ${Math.ceil(p.wait_remaining)}s`;
+      }else if(p.detail){
+        txt += ` · ${p.detail}`;
+      }
+      txt += ` · 已等待 ${p.elapsed}s`;
+      el.textContent = txt;
+      const meta = document.getElementById('progressMeta');
+      if(meta) meta.textContent = `步骤 ${p.steps||0} · 模型调用 ${p.llm_calls||0} 次`;
+      const fill = document.getElementById('progressFill');
+      if(fill){
+        const idx = STAGE_ORDER.indexOf(p.stage);
+        const pct = p.status === 'done' ? 100 : Math.max(4, (idx+1)/STAGE_ORDER.length*88);
+        fill.style.width = pct + '%';
+      }
+    }catch(_){ /* 轮询失败不影响主请求 */ }
+  }, 1000);
+
+  const userMsg = document.createElement('div');
+  userMsg.className = 'msg user'; userMsg.textContent = text;
+  $('messages').insertBefore(userMsg, wrap);
+
+  try{
+    const d = await api('/api/projects/'+encodeURIComponent(currentId)+'/chat', {
+      method:'POST',
+      body: JSON.stringify({
+        message: text,
+        task_type: 'create',
+        output_mode: $('mode').value,
+        enable_l2: $('l2').checked,
+        base_version: String((currentProject.history||[]).length),
+      })
+    });
+    lastDelivery = d;
+    const checks = d.report?.checks || d.validation?.checks || [];
+    const counts = checks.reduce((a,c)=>{a[c.status]=(a[c.status]||0)+1;return a;},{});
+    wrap.innerHTML = `<div class="who">AI · CineMind · ${esc(d.status)}</div>
+      <div class="bubble">${md(d.text || '（无文本输出）')}</div>
+      <div class="verdict-row">
+        ${['PASS','FAIL','RISK','UNKNOWN'].map(s=>`<span class="v ${s}">${s} ${counts[s]||0}</span>`).join('')}
+        <span class="v UNKNOWN">${d.steps||0} 步</span>
+        <span class="v UNKNOWN">L2 ${d.l2_review?'已执行':'未执行'}</span>
+      </div>
+      ${d.honest_note?`<div class="honest">${esc(d.honest_note)}</div>`:''}`;
+    currentProject = await api('/api/projects/'+encodeURIComponent(currentId));
+    renderPanel(); loadProjects();
+  }catch(e){
+    const raw = String(e.message || '');
+    let tip = '项目数据未丢失，可重试。';
+    if(/timed out|timeout|超时/i.test(raw)){
+      tip = '模型响应超时（免费模型限速且 reasoning 较慢）。请稍后重试；若频繁超时，可在设置中关闭 L2 独立审查，或升级 RPM 配额。项目数据未丢失。';
+    }else if(/429|限流|rate limit/i.test(raw)){
+      tip = '触发平台限流，请等待约 60 秒后重试。项目数据未丢失。';
+    }
+    wrap.innerHTML = `<div class="who">系统</div><div class="bubble" style="color:var(--fail)">请求失败：${esc(raw)}<br><span style="color:var(--ink-3);font-size:11px">${esc(tip)}</span></div>`;
+  }finally{
+    clearInterval(timer);
+    busy = false; $('sendBtn').disabled = false;
+    $('messages').scrollTop = 1e9;
+  }
+}
+
+$('sendBtn').onclick = send;
+$('input').onkeydown = (e) => {
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); }
+};
+
+/* ---------- 新建项目 ---------- */
+$('newBtn').onclick = () => { $('modalMask').classList.add('show'); $('projTitle').focus(); };
+$('cancelNew').onclick = () => $('modalMask').classList.remove('show');
+$('confirmNew').onclick = async () => {
+  const title = $('projTitle').value.trim();
+  if(!title){ alert('请输入项目标题'); return; }
+  try{
+    const p = await api('/api/projects', {method:'POST', body: JSON.stringify({title})});
+    $('modalMask').classList.remove('show'); $('projTitle').value='';
+    await loadProjects(); await selectProject(p.id);
+  }catch(e){ alert('创建失败：'+e.message); }
+};
+
+/* ---------- 启动 ---------- */
+(async () => { await health(); await loadProjects(); })();
+</script>
+</body>
+</html>

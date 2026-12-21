@@ -1,0 +1,1 @@
+"""CineMind golden regression tests."""

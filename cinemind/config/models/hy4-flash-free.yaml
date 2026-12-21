@@ -1,0 +1,49 @@
+# 模型能力档案：hy4-flash-free
+# 依据：收敛版 §12.2 模型能力档案
+# 数据来源：2026-12-21 实测（逐项调用验证，非文档声明）
+# 规则：能力来自实测；unknown 禁止当作 supported
+
+id: hy4-flash-free
+provider: beatapi.io
+endpoint: https://api.beatapi.io/v1/chat/completions
+api_style: openai-compatible
+verified_at: 2026-12-21
+
+verification:
+  models_endpoint: PASS
+  chat_completions: PASS
+  identity: "Tencent Hunyuan Hy（腾讯混元）"
+  reasoning_content: true
+  has_usage: true
+  test_notes:
+    - "对话：正确返回身份与模型标识"
+    - "工具调用：finish_reason=tool_calls，参数正确生成"
+    - "结构化输出：response_format json_object 生效，返回纯 JSON"
+    - "视觉：64x64 红色 PNG 正确识别为红色（1x1 图片会被拒）"
+
+capabilities:
+  text_generation: true
+  reasoning: true
+  function_calling: true        # 实测 PASS
+  structured_output: true       # 实测 PASS
+  vision: true                  # 实测 PASS
+  vision_input_format: "data URI / image_url"
+  native_audio: false
+  streaming: unknown
+
+limits:
+  rate_limit_rpm: 1              # 免费模型：1 次成功请求/分钟（硬约束）
+  rate_limit_rpm_after_topup: 10
+  retry_after_seconds: 60
+  max_tokens: unknown
+  context_window: unknown
+
+prompt:
+  preferred_language: zh
+  system_prompt_support: true
+
+notes:
+  - "免费额度限速极严（1 RPM），不满足 Agent 循环多步调用；开发阶段建议充值至 10 RPM，或用其他模型做主力、此模型做验证"
+  - "模型名须精确为 hy4-flash-free，勿重复拼接为 hy4-flash-freehy4-flash-free"
+  - "视觉输入请用有效图片（≥几十像素）；1x1 图片会返回 invalid_request"
+  - "未知能力一律按 unknown 处理，禁止静默丢弃"

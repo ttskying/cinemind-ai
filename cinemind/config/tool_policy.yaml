@@ -1,0 +1,27 @@
+# 工具执行策略（收敛版 §7.3 / §13.3）
+# 所有上限为防御性默认值，可在 config.py 覆盖，但禁止放宽到无限制
+
+max_steps_per_task: 20          # Agent 单任务最大步数（§13.3 POLICY.max_steps）
+max_generate_calls_per_task: 5  # 生成工具单次任务上限（成本控制）
+llm_call_budget_per_task: 40    # LLM 调用硬上限（含工具循环与 L2 复审）
+
+# 写操作前置条件：状态变更必须关联因果事件（§7.2 update_state）
+write_requires:
+  update_state: [cause_event_id]
+  write_fact: [source, type]
+
+# 禁止项（§7.3）：违反则工具层拒绝执行
+forbidden:
+  - "工具结果不得修改 locked fact"
+  - "经验提议不得直接成为 validated"
+
+# 模型能力策略（§12.2 / 模型档案 notes）：unknown 一律按不支持处理
+capability_policy:
+  unknown_is_unsupported: true
+  notify_on_unknown: true
+
+# 限速退避（实测 hy4-flash-free 1 RPM）
+rate_limit:
+  respect_provider_rpm: true
+  max_retries: 3
+  backoff_base_seconds: 60
