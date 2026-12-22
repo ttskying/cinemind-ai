@@ -210,7 +210,8 @@ async def chat(project_id: str, req: ChatRequest) -> Any:
         provider = ModelProvider(progress=prog)
         agent = Agent(provider, project, enable_l2=req.enable_l2, progress=prog)
         delivery = await agent.run(
-            req.message, task_type=req.task_type, profile=req.profile
+            req.message, task_type=req.task_type, profile=req.profile,
+            output_mode=req.output_mode,
         )
         payload = delivery.to_dict()
         payload["output_mode"] = req.output_mode

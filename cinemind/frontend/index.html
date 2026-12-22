@@ -78,6 +78,26 @@
   .v.UNKNOWN{color:var(--unknown);border-color:rgba(148,163,184,.3);background:rgba(148,163,184,.07)}
   .honest{margin-top:10px;padding:8px 11px;border-left:2px solid var(--accent);
     background:rgba(216,166,87,.06);color:var(--ink-2);font-size:11px;line-height:1.6}
+  /* 结构化输出区块 */
+  .seg{margin:0 0 10px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel-2)}
+  .seg-h{padding:7px 11px;background:rgba(216,166,87,.08);border-bottom:1px solid var(--line);
+    color:var(--accent);font-size:12px;font-weight:600;letter-spacing:.3px}
+  .seg-b{padding:9px 12px;font-size:12.5px;line-height:1.75;color:var(--ink-2)}
+  .seg-b p{margin:0 0 6px}
+  .seg-b p:last-child{margin-bottom:0}
+  .seg-b ul{padding-left:18px;margin:5px 0}
+  /* 检查项明细 */
+  .check-details{margin-top:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .check-details>summary{padding:8px 11px;cursor:pointer;background:var(--panel-2);
+    color:var(--ink-2);font-size:11.5px;font-weight:600;user-select:none}
+  .check-details>summary:hover{color:var(--ink)}
+  .check-list{padding:4px 11px 8px}
+  .check-item{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1px dashed var(--line);font-size:11.5px}
+  .check-item:last-child{border-bottom:none}
+  .check-item .ci-body{flex:1;min-width:0}
+  .check-item .ci-name{color:var(--ink);font-weight:500;word-break:break-word}
+  .check-item .ci-ev{color:var(--ink-3);font-size:10.5px;margin-top:2px;line-height:1.55;word-break:break-word}
+  .check-item .ci-src{font-family:var(--mono);font-size:9.5px;color:var(--accent-2);margin-left:6px}
   .thinking{color:var(--ink-3);font-size:12px;display:flex;align-items:center;gap:8px}
   .spin{width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);
     border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
@@ -225,13 +245,71 @@ let activeTab = 'facts', busy = false;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* 并发版本令牌：与服务端 _current_version 保持同一格式 history:facts:events（审计 ISSUE-012） */
 const projVersion = (p) => (!p || p.history === undefined) ? '' : `${(p.history||[]).length}:${(p.facts||[]).length}:${(p.events||[]).length}`;
+/* L1 检查项中文名映射（原仅显示 PASS 计数，现展示具体项与证据） */
+const CHECK_LABELS = {
+  time_sum:'分镜时长合计', time_overlap:'分镜时间重叠', quantity:'人物/道具数量',
+  ref_valid:'引用有效性', lifecycle:'对象生命周期', event_order:'事件因果顺序',
+  state_legal:'状态合法性', locked_intact:'锁定事实完整性', model_capable:'模型能力匹配',
+  modify_scope:'修改范围合规', semantic_fixed_camera:'固定机位与环绕冲突',
+  semantic_dialogue:'无对白却出现台词', semantic_action_overload:'单镜动作过载',
+  finish_reason:'生成完整性'
+};
+const checkName = (c) => {
+  const raw = c.requirement || c.name || c.check || c.id || '未命名校验项';
+  return CHECK_LABELS[raw] ? `${CHECK_LABELS[raw]} (${raw})` : String(raw);
+};
+const checkEvidence = (c) => c.evidence || c.detail || c.note || '';
+const checkSrc = (c) => c.source || c.layer || '';
+/* 行内格式化：加粗 + 行内代码 */
+const inlineFmt = (s) => esc(s).replace(/`([^`]+)`/g,'<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>');
+/* 段落正文：处理列表与行内格式 */
+function bodyHtml(lines){
+  let html='', list=[];
+  const flush=()=>{ if(list.length){ html+=`<ul>${list.map(x=>`<li>${inlineFmt(x)}</li>`).join('')}</ul>`; list=[]; } };
+  for(const line of lines){
+    const t=line.trim();
+    if(!t){ flush(); continue; }
+    const m=t.match(/^[-*]\s+(.+)$/) || t.match(/^\d+[.、]\s*(.+)$/);
+    if(m){ list.push(m[1]); continue; }
+    flush(); html+=`<p>${inlineFmt(t)}</p>`;
+  }
+  flush(); return html;
+}
+/* 结构化渲染：按【章节】/ 第X阶段 / # 标题切分为独立区块，避免一大段糊在一起 */
 function md(text){
-  return esc(text)
-    .replace(/^###\s+(.+)$/gm,'<h3>$1</h3>')
-    .replace(/^##\s+(.+)$/gm,'<h2>$1</h2>')
-    .replace(/^#\s+(.+)$/gm,'<h1>$1</h1>')
-    .replace(/^[-*]\s+(.+)$/gm,'<li>$1</li>')
-    .replace(/`([^`]+)`/g,'<code>$1</code>');
+  const raw=String(text||'').replace(/\r\n/g,'\n');
+  const lines=raw.split('\n');
+  const isHead=(s)=>/^【.+】$/.test(s) || /^第[一二三四五六七八九十\d]+阶段/.test(s) || /^#{1,3}\s+/.test(s);
+  const segs=[]; let cur=null, buf=[];
+  const flushSeg=()=>{
+    if(!cur) return;
+    segs.push(`<section class="seg"><div class="seg-h">${inlineFmt(cur)}</div><div class="seg-b">${bodyHtml(buf)}</div></section>`);
+    cur=null; buf=[];
+  };
+  for(const line of lines){
+    const t=line.trim();
+    if(isHead(t)){ flushSeg(); cur=t.replace(/^#{1,3}\s+/,''); continue; }
+    if(cur!==null){ buf.push(line); }
+    else if(t){ segs.push(`<section class="seg"><div class="seg-b">${bodyHtml([t])}</div></section>`); }
+  }
+  flushSeg();
+  return segs.join('') || '<div class="seg-b">（无文本输出）</div>';
+}
+/* 检查报告明细列表（折叠展示，逐项含状态 / 名称 / 来源 / 证据） */
+function checksHtml(checks){
+  if(!checks || !checks.length) return '';
+  const counts=checks.reduce((a,c)=>{const s=String(c.status||'UNKNOWN');a[s]=(a[s]||0)+1;return a;},{});
+  const summary=`检查报告明细 · ${checks.length} 项（PASS ${counts.PASS||0} / FAIL ${counts.FAIL||0} / RISK ${counts.RISK||0} / UNKNOWN ${counts.UNKNOWN||0}）`;
+  const items=checks.map(c=>{
+    const ev=checkEvidence(c), src=checkSrc(c);
+    return `<div class="check-item">
+      <span class="v ${esc(c.status||'UNKNOWN')}">${esc(c.status||'UNKNOWN')}</span>
+      <div class="ci-body"><div class="ci-name">${esc(checkName(c))}${src?`<span class="ci-src">${esc(src)}</span>`:''}</div>
+      ${ev?`<div class="ci-ev">${esc(ev)}</div>`:''}</div>
+    </div>`;
+  }).join('');
+  return `<details class="check-details"><summary>${summary}</summary><div class="check-list">${items}</div></details>`;
 }
 async function api(path, options={}){
   const r = await fetch(path, {headers:{'Content-Type':'application/json'}, ...options});
@@ -301,8 +379,8 @@ function renderPanel(){
     body.innerHTML = `<div class="report-head">${checks.length} 项检查 · 四态结论</div>` +
       (checks.length ? checks.map(c => `<div class="check">
         <span class="v ${esc(c.status)}">${esc(c.status)}</span>
-        <div><div class="name">${esc(c.name || c.check)}</div>
-        <div class="detail">${esc(c.detail || '')} ${c.layer?'· '+esc(c.layer):''}</div></div>
+        <div><div class="name">${esc(checkName(c))}${checkSrc(c)?` <span class="ci-src">${esc(checkSrc(c))}</span>`:''}</div>
+        <div class="detail">${esc(checkEvidence(c))}</div></div>
       </div>`).join('') : '<div class="empty">尚无检查报告<br>发送一次创作指令后显示</div>') +
       (lastDelivery?.honest_note ? `<div class="honest" style="margin-top:12px">${esc(lastDelivery.honest_note)}</div>` : '');
   } else {
@@ -394,6 +472,7 @@ async function send(){
         <span class="v UNKNOWN">${d.steps||0} 步</span>
         <span class="v UNKNOWN">L2 ${d.l2_review?'已执行':'未执行'}</span>
       </div>
+      ${checksHtml(checks)}
       ${d.honest_note?`<div class="honest">${esc(d.honest_note)}</div>`:''}`;
     currentProject = await api('/api/projects/'+encodeURIComponent(currentId));
     renderPanel(); loadProjects();

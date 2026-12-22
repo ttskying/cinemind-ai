@@ -96,6 +96,29 @@ def assemble_context(
     return [{"role": "user", "content": "\n".join(blocks)}]
 
 
+# 三种输出模式（M1.8）：同一事实底座，按受众与用途裁剪呈报方式。
+# 解释见 CineMind-Audit/21-输出结构与三版本说明.md；此处为程序可执行约束。
+OUTPUT_MODE_GUIDES: dict[str, str] = {
+    "execution": (
+        "【执行版｜面向生成模型与执行者】text 字段只写可直接执行的规格："
+        "生成参数（时长/画幅/帧率）、人物与场景锁定、逐镜执行清单"
+        "（时间码、画面、机位、光线、动作、音效、负面词）、硬约束清单。"
+        "禁止创作阐释、主题抒情、备选方案与过程说明。"
+    ),
+    "director": (
+        "【导演版｜面向导演与审片沟通】text 字段必须分节呈现："
+        "①主题立意与情绪曲线；②人物状态/关系与表演指导；③镜头调度与光影色彩意图；"
+        "④逐镜说明（画面 + 为什么这样拍）；⑤风险提示与备选方案。"
+        "允许解释设计理由，但每条均须对应 facts 或 shots 中的具体项。"
+    ),
+    "concise": (
+        "【精简版｜面向快速确认】text 字段控制在 400 字以内，仅包含："
+        "①一段式梗概；②3–5 条核心硬约束；③不超过 5 个关键分镜节点；"
+        "④未决风险（UNKNOWN 项）。禁止展开执行细节与导演阐释。"
+    ),
+}
+
+
 @dataclass
 class Delivery:
     """四态交付结果。"""
@@ -108,6 +131,7 @@ class Delivery:
     honest_note: str = ""
     report: dict[str, Any] | None = None       # M2：四态交付报告（§15.1）
     l2_review: dict[str, Any] | None = None    # M2：独立审查结果
+    output_mode: str = "execution"             # M1.8：execution / director / concise
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -119,6 +143,7 @@ class Delivery:
             "honest_note": self.honest_note,
             "report": self.report,
             "l2_review": self.l2_review,
+            "output_mode": self.output_mode,
         }
 
 
@@ -157,7 +182,10 @@ class Agent:
         task_type: str = "create",
         candidate: Candidate | None = None,
         profile: dict | None = None,
+        output_mode: str = "execution",
     ) -> Delivery:
+        if output_mode not in OUTPUT_MODE_GUIDES:
+            raise ValueError(f"未知输出模式：{output_mode}（可选：{', '.join(OUTPUT_MODE_GUIDES)}）")
         self._progress_update("context")
         # 审计 P1 修复：检索 validated 经验并注入上下文（不污染 FACT/硬约束）
         matched_experiences = self.experience_store.search(user_input)
@@ -176,6 +204,7 @@ class Agent:
         messages.append({
             "role": "user",
             "content": (
+                OUTPUT_MODE_GUIDES[output_mode] + "\n\n"
                 "输出格式要求：最终方案必须以 JSON 对象返回，结构如下：\n"
                 '{"id":"candidate","text":"方案说明（不要在此重复分镜明细）",'
                 '"shots":[{"id":"s1","start":0,"end":3,"track":"main",'
@@ -328,6 +357,7 @@ class Agent:
                 tool_calls_made=made,
                 l2_review=l2_dict,
                 report=delivery.to_dict(),
+                output_mode=output_mode,
                 honest_note=(
                     "本报告为方案级校验通过；无实际生成媒体，"
                     "不得宣称成片效果/无卡顿已验证（L3 未执行）。"
