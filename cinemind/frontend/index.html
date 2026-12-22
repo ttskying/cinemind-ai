@@ -223,6 +223,8 @@ let activeTab = 'facts', busy = false;
 
 /* ---------- 工具 ---------- */
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 并发版本令牌：与服务端 _current_version 保持同一格式 history:facts:events（审计 ISSUE-012） */
+const projVersion = (p) => (!p || p.history === undefined) ? '' : `${(p.history||[]).length}:${(p.facts||[]).length}:${(p.events||[]).length}`;
 function md(text){
   return esc(text)
     .replace(/^###\s+(.+)$/gm,'<h3>$1</h3>')
@@ -379,7 +381,7 @@ async function send(){
         task_type: 'create',
         output_mode: $('mode').value,
         enable_l2: $('l2').checked,
-        base_version: String((currentProject.history||[]).length),
+        base_version: projVersion(currentProject),
       })
     });
     lastDelivery = d;

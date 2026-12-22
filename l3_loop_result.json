@@ -1,0 +1,65 @@
+{
+  "generation": {
+    "job_id": "job_1d5f598c2ad3",
+    "kind": "image",
+    "status": "failed",
+    "model": "nano-banana-2",
+    "params": {},
+    "result_path": null,
+    "error": "402 insufficient_credits：图像生成需账户余额（免费层图像模型仍需充值），请到 beatapi.io/dashboard/billing 充值后重试",
+    "honest": "真实 BeatAPI 图像任务（异步）"
+  },
+  "generation_note": "BLOCKED：图像生成 402 insufficient_credits，需充值后才能实测生成环节",
+  "l3_rework": {
+    "l3_results": [
+      {
+        "requirement": "一位亚洲女性在海边沙滩上行走",
+        "result": "PASS",
+        "evidence": {
+          "observed": "画面中出现一位亚洲女性，她在海边沙滩上赤脚行走，身着绿色比基尼、白色透明长款罩衫，佩戴珍珠项链与贝壳造型耳饰，行走时脚边溅起海水浪花，背景是沙滩、椰林、近海与远处岛屿。",
+          "frames": [
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000000.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000012.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000024.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000036.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000048.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000060.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000072.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000084.jpg"
+          ],
+          "confidence": 0.8,
+          "description": "共8张画面。\n\n前7张共同可见：\n- 一名女性位于画面中央，面向镜头，黑色长发，赤脚。她穿深绿色三角比基尼上衣和深绿色系带三角比基尼裤，外披白色半透明长款开衫；颈部佩戴白色珠状项链和垂坠装饰，双耳佩戴白色贝壳状长坠耳环，腰间有两条金色细链。\n- 背景为海滩：左侧是浅米色沙滩，左侧前景有两棵明显椰树，后方沿岸还有多棵椰树和绿色植被；海岸线从左中部向画面中部延伸，右侧是蓝绿色海面和白色浪花；远处海平线上有三处主要岛影，另有若干深色小点；上方是浅蓝色天空。人物影子投向右下方。\n- 画面上叠加白色细线矩形框；左上角是白色文字“海岛霓裳”；右上角是白色文字“LOOK 01”；右下角是白色文字“BEYON"
+        },
+        "repair_suggestion": null
+      },
+      {
+        "requirement": "画面中出现北极雪山和企鹅",
+        "result": "FAIL",
+        "evidence": {
+          "observed": "画面中没有出现北极雪山和企鹅。\n\n实际观察到的内容：\n1. 人物：1名女性，身着绿色系带比基尼，外搭白色长款透视防晒衣，佩戴贝壳长款耳饰、珍珠项链与腰链，正赤脚在热带海滩的浅滩上向镜头方向行走，全程未出现企鹅。\n2. 场景：为热带海岛沙滩环境，左侧有多株椰子树，近处是浅色沙滩与清澈的蓝绿色海水，远处有低矮的岛屿，不存在北极雪山相关景物。",
+          "frames": [
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000000.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000012.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000024.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000036.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000048.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000060.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000072.jpg",
+            "C:\\Users\\Administrator\\WorkBuddy\\2026-12-21-07-59-12\\generated-videos\\frames\\frame_000084.jpg"
+          ],
+          "confidence": 0.8,
+          "description": "共8张画面：第1—7张为同一海滩场景中的连续全身画面，第8张为面部特写。\n\n**第1—7张共同可见内容**\n- 人物：1名女性居中，面向镜头，长直黑发中分，红唇，赤脚；呈向前迈步姿态，双腿交替一前一后或交叉，白色罩衫下摆持续向画面左侧后方飘动。\n- 服饰与饰品：绿色三角比基尼上衣1件；绿色侧系带比基尼下装1件，左右髋部各1条垂下的系带；白色半透明长袖开襟长罩衫1件；颈部白色圆珠项链1条，中央带竖向垂坠；双耳各1只长耳环，每只串有3枚白色贝壳状坠片；腰间上下排列细金色链饰2条。\n- 环境：浅米色沙滩位于左侧与前景，青绿色海面位于右侧，白色浪花沿斜向岸线分布；左侧有成簇椰子树，可辨认至少2根倾斜树"
+        },
+        "repair_suggestion": "局部重生成对应时间窗并保护其余区域"
+      }
+    ],
+    "rework": {
+      "original": "画面中出现北极雪山和企鹅",
+      "original_result": "FAIL",
+      "repair_suggestion": "局部重生成对应时间窗并保护其余区域",
+      "revised": "画面中出现碧海蓝天与椰林沙滩",
+      "recheck_result": "PASS"
+    }
+  },
+  "overall": "PARTIAL：L3 判定与返修分支已在真实视觉 LLM 下实测；生成环节被 402 阻断，全链路闭环待充值后复测"
+}

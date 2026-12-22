@@ -13,7 +13,9 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -91,9 +93,104 @@ class GenerationManager:
         problems = self._check_params(profile, params)
         if problems:
             return self._fail_job("image", model, "；".join(problems))
-        # 真实接入点：由具体供应商 SDK 实现（本版本不内置任何供应商）
-        return self._unknown_job("image", model, params,
-                                 "模型档案已配置，但供应商 SDK 未实现，禁止伪造结果")
+        return self._beatapi_image_task(prompt, model, params)
+
+    # ---- 真实供应商实现（2026-12-22 接入：BeatAPI 异步任务式图像生成） ----
+
+    def _beatapi_env(self) -> dict[str, str]:
+        """从项目根 .env 读取 BeatAPI 凭据（不写死密钥）。"""
+        cfg: dict[str, str] = {}
+        for candidate in (Path(__file__).resolve().parents[1] / ".env",):
+            if candidate.exists():
+                for line in candidate.read_text(encoding="utf-8").splitlines():
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        k, v = line.split("=", 1)
+                        cfg[k.strip()] = v.strip()
+        return cfg
+
+    def _beatapi_image_task(self, prompt: str, model: str,
+                            params: dict[str, Any]) -> Job:
+        """BeatAPI 图像生成：POST /v1/images/tasks -> 轮询 -> 下载。402 透明报告。"""
+        import httpx
+        env = self._beatapi_env()
+        key = env.get("LLM_API_KEY")
+        if not key:
+            return self._fail_job("image", model, "缺少 LLM_API_KEY，无法调用图像生成")
+        base = env.get("IMAGE_API_BASE", "https://api.beatapi.io/v1").rstrip("/")
+        headers = {"Authorization": f"Bearer {key}"}
+        body: dict[str, Any] = {"model": model, "prompt": prompt}
+        if params.get("size"):
+            body["size"] = params["size"]
+        job = Job(job_id=f"job_{uuid.uuid4().hex[:12]}", kind="image",
+                  status="running", model=model, params=params,
+                  honest="真实 BeatAPI 图像任务（异步）")
+        self.jobs[job.job_id] = job
+        try:
+            r = httpx.post(f"{base}/images/tasks", headers=headers, json=body, timeout=60)
+            if r.status_code == 402:
+                job.status = "failed"
+                job.error = "402 insufficient_credits：图像生成需账户余额（免费层图像模型仍需充值），请到 beatapi.io/dashboard/billing 充值后重试"
+                return job
+            if r.status_code in (400, 403, 404):
+                job.status = "failed"
+                job.error = f"{r.status_code}: {r.text[:200]}"
+                return job
+            r.raise_for_status()
+            task_id = r.json()["data"]["id"]
+            # 轮询（官方：任务轮询不限速，建议间隔 5s）
+            for _ in range(60):  # 上限 ~5 分钟
+                time.sleep(5)
+                p = httpx.get(f"{base}/tasks/{task_id}", headers=headers, timeout=30)
+                d = p.json().get("data", {})
+                st = str(d.get("status", "")).lower()
+                if st in ("completed", "succeeded", "done"):
+                    url = self._extract_media_url(d.get("output"))
+                    if not url:
+                        job.status = "failed"
+                        job.error = f"任务完成但未找到图像 URL: {json.dumps(d.get('output'), ensure_ascii=False)[:200]}"
+                        return job
+                    out_dir = Path(__file__).resolve().parents[1] / "data" / "generated"
+                    out_dir.mkdir(parents=True, exist_ok=True)
+                    out_path = out_dir / f"{job.job_id}.png"
+                    img = httpx.get(url, timeout=60)
+                    img.raise_for_status()
+                    out_path.write_bytes(img.content)
+                    job.status = "completed"
+                    job.result_path = str(out_path)
+                    return job
+                if st in ("failed", "error"):
+                    job.status = "failed"
+                    job.error = f"生成任务失败: {json.dumps(d, ensure_ascii=False)[:300]}"
+                    return job
+            job.status = "failed"
+            job.error = "轮询超时（>5 分钟），任务状态未到达 completed"
+            return job
+        except Exception as e:  # 网络等异常如实报告
+            job.status = "failed"
+            job.error = f"{type(e).__name__}: {str(e)[:200]}"
+            return job
+
+    @staticmethod
+    def _extract_media_url(output: Any) -> str | None:
+        """从任务 output 中提取图像 URL（兼容 url/image_url/file 结构）。"""
+        if isinstance(output, str) and output.startswith("http"):
+            return output
+        if isinstance(output, dict):
+            for k in ("url", "image_url", "file_url"):
+                v = output.get(k)
+                if isinstance(v, str) and v.startswith("http"):
+                    return v
+            for v in output.values():
+                found = GenerationManager._extract_media_url(v)
+                if found:
+                    return found
+        if isinstance(output, list):
+            for item in output:
+                found = GenerationManager._extract_media_url(item)
+                if found:
+                    return found
+        return None
 
     def generate_video(self, prompt: str, model: str,
                        params: dict[str, Any] | None = None) -> Job:

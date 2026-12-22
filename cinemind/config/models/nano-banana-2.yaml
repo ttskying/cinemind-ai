@@ -1,0 +1,39 @@
+# 模型能力档案：nano-banana-2（BeatAPI 图像生成）
+# 依据：收敛版 §12.2 模型能力档案
+# 数据来源：2026-12-22 实测（真实请求，非文档声明）
+# 规则：能力来自实测；unknown 禁止当作 supported
+
+id: nano-banana-2
+provider: beatapi.io
+endpoint: https://api.beatapi.io/v1/images/tasks
+api_style: image-generation
+verified_at: 2026-12-22
+
+verification:
+  catalogued: true                 # /v1/images/tasks 接受该模型名（未报 not catalogued）
+  task_endpoint_exists: true       # 端点存在（区别于 404 Invalid URL）
+  first_call_result: "402 insufficient_credits"   # 实测：账户余额为 0，需充值
+  test_notes:
+    - "POST /v1/images/tasks 创建异步任务 -> GET /v1/tasks/{id} 轮询（不限速）"
+    - "2026-12-22 实测 402：免费层图像模型仍需账户余额，充值后可用"
+    - "同批实测：gpt-image-2.5-sunburst / gpt-image-2.5-flare / nano-banana-2.1 均 402"
+
+capabilities:
+  text_to_image: true              # 文档声明；本账户未实测成功，按文档+unknown 处理
+  image_reference: unknown
+  negative_prompt: unknown
+  size_params: unknown
+
+limits:
+  task_poll_rate_limit: "不限速（poll_after_seconds 建议 5s）"
+  credits: "按 credits_reserved 计费，需账户余额 > 0"
+  rate_limit_rpm: unknown
+
+prompt:
+  preferred_language: en
+  system_prompt_support: false
+
+notes:
+  - "调用方式：POST /v1/images/tasks {model, prompt} -> 201 data.id -> 轮询 GET /v1/tasks/{id}"
+  - "402 时不得伪造生成结果；job 状态记 failed，错误写明需充值"
+  - "备选模型：gpt-image-2.5-flare / nano-banana-2.1（同为 402 待充值）；gemini-3.1-flash-image-preview 不在 images/tasks 目录"

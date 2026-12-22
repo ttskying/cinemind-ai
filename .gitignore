@@ -27,7 +27,7 @@ generated-videos/
 *.zip
 
 # ===== 本地验证日志与临时数据 =====
-real_smoke*.log
+*.log
 real_smoke_structured.json
 
 # ===== 编辑器/系统 =====
