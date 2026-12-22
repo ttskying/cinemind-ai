@@ -53,7 +53,9 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:*", "http://localhost:*"],
+    # 审计 ISSUE-011 修复：allow_origins 中带端口通配符不生效，
+    # 改用 allow_origin_regex 匹配任意本地端口
+    allow_origin_regex=r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$",
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -96,8 +98,12 @@ def _get_project(project_id: str) -> Project:
 
 
 def _current_version(project: Project) -> str:
-    """V1 版本标识：历史记录条数（§22.4 并发校验用；不改核心结构）。"""
-    return str(len(project.history))
+    """版本标识：历史+事实+事件联合计数。
+
+    审计 ISSUE-012 修复：此前仅计 history 恒为 0，409 并发保护形同虚设；
+    工具写入 facts/events 后版本自然变化，可检测并发覆盖。
+    """
+    return f"{len(project.history)}:{len(project.facts)}:{len(project.events)}"
 
 
 # ---------------- API 路由 ----------------
@@ -208,7 +214,8 @@ async def chat(project_id: str, req: ChatRequest) -> Any:
         )
         payload = delivery.to_dict()
         payload["output_mode"] = req.output_mode
-        append_delivery(project_id, payload)     # 每次创作留痕，可回滚可审计
+        # 审计 ISSUE-003 修复：落盘 Agent 持有的同一 project 对象（工具写入+交付一次保存）
+        append_delivery(project, payload)
         prog.finish(f"创作完成：{delivery.status.value}，{delivery.steps} 步")
         return payload
     except Exception as exc:
@@ -281,7 +288,7 @@ def cmd_chat(args: argparse.Namespace) -> None:
     agent = Agent(provider, project, enable_l2=not args.no_l2)
     delivery = asyncio.run(agent.run(args.message, task_type=args.task_type))
     payload = delivery.to_dict()
-    append_delivery(args.project_id, payload)
+    append_delivery(project, payload)  # ISSUE-003：同一对象一次落盘
     print(payload["text"])
     print(f"\n[状态 {payload['status']} | 步骤 {payload['steps']} | L2 {'是' if payload.get('l2_review') else '否'}]")
 

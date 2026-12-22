@@ -128,7 +128,9 @@ class DeltaEngine:
         if unexpected and enforce_scope:
             raise ModificationScopeViolation(unexpected)  # 步骤4：回滚（未提交）
 
-        # 步骤5：提交 + 记历史
+        # 步骤5：记历史 + 原地提交（保持外部持有的 Project 引用同步）
+        # 审计 P1 修复：此前 self.project = working 仅替换自身引用，
+        # 外部调用者（Agent/API/工具链）持有的原对象看不到任何变更。
         changed_summary = {k: v[1] for k, v in diff.items()}
         for op in ops:
             working.history.append(
@@ -142,7 +144,8 @@ class DeltaEngine:
                     unchanged_verified=graph.protected_list(allowed),
                 )
             )
-        self.project = working
+        for field_name in type(self.project).model_fields:
+            setattr(self.project, field_name, getattr(working, field_name))
         return {
             "changed": changed_summary,
             "unchanged_verified": graph.protected_list(allowed),

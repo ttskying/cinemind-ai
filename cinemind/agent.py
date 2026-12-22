@@ -32,14 +32,38 @@ def load_constitution() -> str:
     return CONSTITUTION_PATH.read_text(encoding="utf-8")
 
 
+def _sanitize_structured(payload: Any) -> Any:
+    """模型输出是不可信数据：解析前做最小容错清洗。
+
+    真实冒烟实测：模型常把 shots[].entities 填成描述文本而非计数整数，
+    导致 Pydantic 校验失败回退文本候选、结构化分镜全部丢失。
+    此处仅把非整数计数归一为 1（该实体出现一次），不改其他字段。
+    """
+    if not isinstance(payload, dict):
+        return payload
+    shots = payload.get("shots")
+    if isinstance(shots, list):
+        for shot in shots:
+            if isinstance(shot, dict) and isinstance(shot.get("entities"), dict):
+                shot["entities"] = {
+                    k: (v if isinstance(v, int) and not isinstance(v, bool) else 1)
+                    for k, v in shot["entities"].items()
+                }
+    return payload
+
+
 def assemble_context(
     project: Project,
     user_input: str,
     *,
     task_type: str = "create",
     constitution: str = "",
+    experiences: list[Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """§5.2 上下文组装：宪法常驻 + 锁定事实 + 硬约束 + 当前状态 + 用户输入。"""
+    """§5.2 上下文组装：宪法常驻 + 锁定事实 + 硬约束 + 当前状态 + 用户输入。
+
+    审计 P1 修复：仅注入 validated 级经验（写入纪律），且明确不得覆盖 FACT/硬约束。
+    """
     blocks: list[str] = []
     if constitution:
         blocks.append("=== 导演宪法（最高行为准则）===\n" + constitution)
@@ -59,6 +83,14 @@ def assemble_context(
         blocks.append("=== 近期事件链 ===")
         for e in project.events[-10:]:
             blocks.append(f"- {e.id} [{e.time.start}-{e.time.end}] {e.actor} {e.action}")
+    if experiences:
+        blocks.append("=== 已验证经验（仅参考，不得覆盖上方 FACT 与硬约束）===")
+        for exp in experiences:
+            blocks.append(
+                f"- [{exp.id}] {exp.title}：{exp.method}"
+                + (f"（适用：{', '.join(exp.applicable)}；限制：{exp.limitation}）"
+                   if exp.limitation else "")
+            )
     blocks.append("=== 用户本轮请求 ===")
     blocks.append(user_input)
     return [{"role": "user", "content": "\n".join(blocks)}]
@@ -99,7 +131,10 @@ class Agent:
         self.provider = provider
         self.project = project
         self.progress = progress  # 可选进度追踪器（progress.Progress）
-        self.registry = ToolRegistry(project)
+        # 审计 P1 修复：经验库持久化并接入 Agent 上下文与工具链
+        from memory.experience import ExperienceStore
+        self.experience_store = ExperienceStore()
+        self.registry = ToolRegistry(project, experience_store=self.experience_store)
         self.policy = load_tool_policy()
         self.max_steps = int(self.policy.get("max_steps_per_task", 20))
         self.llm_budget = int(self.policy.get("llm_call_budget_per_task", 40))
@@ -124,13 +159,38 @@ class Agent:
         profile: dict | None = None,
     ) -> Delivery:
         self._progress_update("context")
+        # 审计 P1 修复：检索 validated 经验并注入上下文（不污染 FACT/硬约束）
+        matched_experiences = self.experience_store.search(user_input)
         messages = assemble_context(
-            self.project, user_input, task_type=task_type, constitution=self.constitution
+            self.project, user_input, task_type=task_type,
+            constitution=self.constitution, experiences=matched_experiences,
         )
         tools = self.registry.openai_tools()
         steps = 0
         llm_calls = 0
         made: list[str] = []
+
+        # 审计 ISSUE-001 修复：json_object 只保证 JSON 合法、不约束 schema，
+        # 必须显式告知模型候选 JSON 结构，否则模型可能输出任意 JSON，
+        # 被 Pydantic 静默解析为空候选。
+        messages.append({
+            "role": "user",
+            "content": (
+                "输出格式要求：最终方案必须以 JSON 对象返回，结构如下：\n"
+                '{"id":"candidate","text":"方案说明（不要在此重复分镜明细）",'
+                '"shots":[{"id":"s1","start":0,"end":3,"track":"main",'
+                '"entities":{"主角":1},"refs":[]}],"events":[],'
+                '"facts":[{"subject":"...","value":"...","type":"CREATED"}],'
+                '"state_changes":[],"params":{}}\n'
+                "强制要求：\n"
+                "1. 每个分镜必须逐条填入 shots 数组（start/end 为秒，且相邻分镜时间连续不重叠）；\n"
+                "2. shots[].entities 的值必须是整数（该实体在本镜头的出现数量，如 {\"主角\":1}），"
+                "禁止填描述文本；实体描述写进 text；\n"
+                "3. 事实写入 facts，不得写入 text 代替；\n"
+                "4. 无法结构化的说明才放 text；\n"
+                "5. 除最终 JSON 外不要输出其他内容。"
+            ),
+        })
 
         while steps < self.max_steps and llm_calls < self.llm_budget:
             self._progress_update("llm", steps=steps, llm_calls=llm_calls + 1,
@@ -141,9 +201,22 @@ class Agent:
             resp: ModelResponse = await asyncio.to_thread(
                 self.provider.generate,
                 messages, system=self.constitution, tools=tools,
+                json_mode=True,  # 审计 ISSUE-001 修复：让 LLM 输出结构化候选
             )
             llm_calls += 1
             steps += 1
+
+            # 审计 ISSUE-009 修复：finish_reason 非 stop 时不得当成功候选。
+            if resp.finish_reason and resp.finish_reason not in ("stop", "tool_calls"):
+                self._progress_update("delivery", detail=f"响应被截断（{resp.finish_reason}）")
+                return Delivery(
+                    status=Verdict.UNKNOWN,
+                    text=resp.text,
+                    steps=steps,
+                    tool_calls_made=made,
+                    honest_note=f"模型响应 finish_reason={resp.finish_reason}（可能截断或内容过滤），"
+                                "结果不完整，标记 UNKNOWN，不得宣称完成。",
+                )
 
             if resp.has_tool_calls:
                 for call in resp.tool_calls:
@@ -152,7 +225,12 @@ class Agent:
                         args = json.loads(call["arguments"]) if call["arguments"] else {}
                     except json.JSONDecodeError:
                         args = {}
-                    result = self.registry.execute(call["name"], args)
+                    try:
+                        result = self.registry.execute(call["name"], args)
+                    except Exception as exc:
+                        # 审计 P1 修复：工具拒绝/越界不得让整次创作 502，
+                        # 必须把真实失败结果回传模型，由其修正（禁止伪造成功）
+                        result = {"ok": False, "error": str(exc)}
                     messages.append({
                         "role": "tool",
                         "tool_call_id": call["id"],
@@ -165,12 +243,24 @@ class Agent:
                                   detail="程序校验时间 / 数量 / 引用 / 锁定字段")
             cand = candidate or Candidate(id="agent_candidate")
             if candidate is None:
-                # 无结构化候选时，从文本解析出 facts（若模型输出 JSON）
+                # 结构化输出优先；否则自由文本必须进入候选（审计 ISSUE-001 修复）。
                 if resp.structured:
                     try:
-                        cand = Candidate.model_validate(resp.structured)
-                    except Exception:
-                        cand = Candidate(id="agent_candidate", text=resp.text)  # type: ignore[attr-defined]
+                        cand = Candidate.model_validate(_sanitize_structured(resp.structured))
+                    except Exception as exc:
+                        self._progress_update(
+                            "l1", detail=f"结构化候选解析失败，回退文本候选：{exc}")
+                        cand = Candidate(id="agent_candidate", text=resp.text)
+                    else:
+                        # 审计补充：Pydantic 默认忽略未知字段——若模型返回了
+                        # 非候选结构的 JSON（如审查格式），会静默产出空候选。
+                        # 检测：候选无任何实质内容且原始文本非空 → 回退文本候选。
+                        if (not cand.text and not cand.shots and not cand.events
+                                and not cand.facts and not cand.state_changes
+                                and resp.text.strip()):
+                            cand = Candidate(id="agent_candidate", text=resp.text)
+                else:
+                    cand = Candidate(id="agent_candidate", text=resp.text)
             report: ValidationReport = validate(self.project, cand, profile=profile)
 
             if report.has_fail:
@@ -184,8 +274,10 @@ class Agent:
                 continue
 
             # L2 独立审查（新上下文、对抗式找错；不通过则回炉修正）
+            # 审计 ISSUE-004：候选文本为空时禁止 L2（审查空对象无意义）。
             l2_result = None
-            if self.l2_reviewer is not None:
+            cand_text = cand.text or ""
+            if self.l2_reviewer is not None and cand_text.strip():
                 self._progress_update("l2", detail="独立审查器在新上下文中对抗式找错")
                 # L2 独立审查同样是阻塞 LLM 调用，移出事件循环。
                 l2_result = await asyncio.to_thread(
@@ -218,8 +310,15 @@ class Agent:
                                  issue.get("reason", ""), "L2")
 
             final_status = report.status
-            if l2_dict and l2_dict.get("status") == Verdict.FAIL.value:
-                final_status = Verdict.FAIL
+            if l2_dict:
+                l2_s = l2_dict.get("status")
+                # 合并 L1/L2 为最弱结论（FAIL > UNKNOWN > RISK > PASS）
+                if l2_s == Verdict.FAIL.value:
+                    final_status = Verdict.FAIL
+                elif l2_s == Verdict.UNKNOWN.value and final_status is Verdict.PASS:
+                    final_status = Verdict.UNKNOWN
+                elif l2_s == Verdict.RISK.value and final_status is Verdict.PASS:
+                    final_status = Verdict.RISK
 
             return Delivery(
                 status=final_status,

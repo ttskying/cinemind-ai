@@ -99,9 +99,13 @@ def delete_project(project_id: str) -> bool:
     return True
 
 
-def append_delivery(project_id: str, delivery: dict[str, Any]) -> None:
-    """把四态交付追加到项目的 outputs，并同步落盘（每次创作留痕）。"""
-    project = load_project(project_id)
+def append_delivery(project: Project, delivery: dict[str, Any]) -> None:
+    """把四态交付追加到项目的 outputs 并落盘。
+
+    审计 ISSUE-003 修复：接收 Agent 持有的同一 Project 对象，
+    与工具写入（write_fact/update_state/write_event）合并为一次落盘事务，
+    禁止重新 load 磁盘旧版本覆盖内存修改。
+    """
     project.outputs.append(delivery)
     save_project(project)
 

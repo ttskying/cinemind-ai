@@ -82,8 +82,19 @@ class ValidationReport(BaseModel):
 
     @property
     def status(self) -> Verdict:
-        # L1 为确定性校验，结论只有 PASS / FAIL（RISK/UNKNOWN 属 L2/L3）
-        return Verdict.FAIL if self.has_fail else Verdict.PASS
+        """四态聚合：FAIL > UNKNOWN > RISK > PASS。
+
+        审计 ISSUE-002 修复：UNKNOWN 不得被聚合为 PASS（验收红线）。
+        只要存在 UNKNOWN（无法验证项），整体不得宣称通过；
+        无 FAIL 且无 UNKNOWN 时，有 RISK 则 RISK，否则 PASS。
+        """
+        if self.has_fail:
+            return Verdict.FAIL
+        if any(c.status is Verdict.UNKNOWN for c in self.checks):
+            return Verdict.UNKNOWN
+        if any(c.status is Verdict.RISK for c in self.checks):
+            return Verdict.RISK
+        return Verdict.PASS
 
 
 # ---------------- 规则解析 ----------------
@@ -387,4 +398,10 @@ def validate(
         else:
             result = fn(project, candidate)
         report.checks.append(result)
+
+    # 审计 ISSUE-001 修复：语义规则（#9/#11/#13/#14/#15）纳入正式校验管线。
+    # 延迟导入避免与 verify.semantic_rules 的循环依赖。
+    from verify.semantic_rules import SemanticRules
+    for semantic_check in SemanticRules().check_all(project, candidate):
+        report.checks.append(semantic_check)
     return report

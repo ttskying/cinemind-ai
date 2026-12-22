@@ -111,4 +111,25 @@
 
 **M9 核对**：7 项进度测试全过；全量 66 项；真实服务已重启加载新代码，`/api/progress/{id}` 空闲返回 idle，创作期间阶段变化见 `tests/verify_progress_e2e.py`。
 
-**全量追溯核对**：R001–R066，共 **66 项**，无 UNKNOWN/BLANK。
+> **审计修正声明（2026-12-22）**：上表 R001–R066 的 PASS 反映的是**模块存在性与单元行为**，不等同于真实业务链路生效。2026-12-21 全量审计重判为 PASS 21 / 部分 9 / FAIL 24 / UNKNOWN 6（见 `../../CineMind-Audit/00-审计总报告.md`）。P0/P1 修复后的链路级验证见 `../../CineMind-Audit/20-P0P1修复验证报告.md`。
+
+---
+
+## 审计修复追加条目（R067–R078，2026-12-22）
+
+| 需求ID | 来源 | 修复内容 | 代码位置 | 测试/验证 | 状态 |
+|---|---|---|---|---|---|
+| R067 | ISSUE-001 | 主循环结构化候选 + 文本回退 + 空候选检测 | `agent.py` | `audit_repro.py` + 73 项全量 | PASS |
+| R068 | ISSUE-002 | UNKNOWN 不得聚合为 PASS | `core/validate.py` | `test_unknown_never_aggregates_to_pass` | PASS |
+| R069 | ISSUE-003 | 工具写入与交付一次事务落盘 | `storage.py`, `app.py` | `test_tool_write_and_delivery_persist_together` | PASS |
+| R070 | ISSUE-004 | L2 空候选保护 + 最弱结论合并 | `agent.py` | `audit_repro.py` | PASS |
+| R071 | ISSUE-009 | `finish_reason` 截断标 UNKNOWN | `agent.py` | 代码审查 + 全量测试 | PASS |
+| R072 | ISSUE-010 | `write_event` 历史留痕 | `tools/registry.py` | `test_write_event_records_history` | PASS |
+| R073 | ISSUE-011 | CORS `allow_origin_regex` | `app.py` | 代码审查 | PASS |
+| R074 | ISSUE-012 | 版本令牌联合计数使 409 生效 | `app.py` | `test_version_token_changes_with_facts` | PASS |
+| R075 | P1 经验 | 经验库持久化 + validated 注入 + 中文召回 | `memory/experience.py`, `agent.py`, `tools/registry.py` | `test_experience_persistence_and_chinese_recall` | PASS |
+| R076 | P1 增量 | DeltaEngine 原地提交 + `apply_delta` 工具接入 | `core/delta.py`, `tools/registry.py` | `test_delta_engine_in_place_commit_and_scope_guard` | PASS |
+| R077 | P1 工具 | 工具异常回传 `ok:false` 不触发 502 | `agent.py` | 代码审查 + 全量测试 | PASS |
+| R078 | 语义规则 | 5 条 `semantic_*` 进入 L1 真实管线 | `core/validate.py` | `audit_repro.py` ISSUE-001b | PASS |
+
+**核对**：R001–R078 共 78 项；其中 R001–R066 为模块存在性追溯，R067–R078 为修复后链路级验证。真实 LLM 质量、生成→L3 闭环、长视频连续性仍为 **UNKNOWN**。

@@ -35,8 +35,10 @@ class ToolDenied(Exception):
 class ToolRegistry:
     """工具注册表。AI 提出调用，程序执行并校验。"""
 
-    def __init__(self, project: Project):
+    def __init__(self, project: Project, experience_store: Any | None = None):
         self.project = project
+        # 审计 P1 修复：注入经验库；缺省时懒加载，保证独立调用也可用
+        self.experience_store = experience_store
         self.policy = load_tool_policy()
         self._tools: dict[str, dict[str, Any]] = {}
         self._register_builtins()
@@ -98,10 +100,28 @@ class ToolRegistry:
         )
         self.register(
             "search_experience",
-            "检索相关经验（M3 前返回空列表，不虚构）。",
+            "检索已验证经验（仅 validated，中文分词召回，不覆盖 FACT/硬约束）。",
             {"type": "object", "properties": {"query": {"type": "string"}},
              "required": ["query"]},
             self._search_experience,
+        )
+        self.register(
+            "apply_delta",
+            "受控增量修改事实，执行影响范围分析与差异审计；越界或覆盖 locked 事实自动回滚。",
+            {"type": "object", "properties": {
+                "ops": {"type": "array", "items": {
+                    "type": "object",
+                    "properties": {
+                        "op": {"type": "string", "enum": ["replace", "add", "remove"]},
+                        "target": {"type": "string"},
+                        "value": {},
+                        "source": {"type": "string"},
+                    },
+                    "required": ["op", "target"],
+                }},
+                "trigger": {"type": "string"},
+            }, "required": ["ops"]},
+            self._apply_delta,
         )
 
     # ---- 工具实现 ----
@@ -175,6 +195,13 @@ class ToolRegistry:
         ev = Event(id=id, time=TimeRange(start=start, end=end), actor=actor,
                    action=action, depends_on=depends_on or [])
         self.project.events.append(ev)
+        # 审计 ISSUE-010 修复：事件写入补记历史，与其他工具留痕一致
+        self.project.history.append(HistoryEntry(
+            history_id=f"h_{len(self.project.history)+1:04d}",
+            trigger="tool:write_event", operation="add",
+            target=ev.id, old=None,
+            new={"actor": actor, "action": action, "time": [start, end]},
+        ))
         return {"ok": True, "event_id": ev.id}
 
     def _validate(self, checks: list[str] | None = None) -> dict[str, Any]:
@@ -185,8 +212,25 @@ class ToolRegistry:
         return report.model_dump(mode="json")
 
     def _search_experience(self, query: str) -> list[dict[str, Any]]:
-        # M3 前不虚构经验：明确返回空
-        return []
+        """审计 P1 修复：真实检索 validated 经验（中文分词 jieba），不再固定返回空。"""
+        if self.experience_store is None:
+            from memory.experience import ExperienceStore
+            self.experience_store = ExperienceStore()
+        hits = self.experience_store.search(query)
+        return [
+            {"id": e.id, "title": e.title, "method": e.method,
+             "applicable": e.applicable, "limitation": e.limitation,
+             "status": e.status.value}
+            for e in hits
+        ]
+
+    def _apply_delta(self, ops: list[dict[str, Any]],
+                     trigger: str = "agent_delta", **kw: Any) -> dict[str, Any]:
+        """审计 P1 修复：DeltaEngine 进入业务工具链（越界自动回滚）。"""
+        from core.delta import DeltaEngine, Op
+        parsed = [Op(op=o["op"], target=o["target"], value=o.get("value"),
+                     source=o.get("source", "ai")) for o in ops]
+        return DeltaEngine(self.project).apply(parsed, trigger=trigger)
 
     # ---- 对外接口 ----
 

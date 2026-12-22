@@ -14,8 +14,8 @@ __pycache__/
 build/
 dist/
 
-# ===== 运行时生成的项目数据（非代码） =====
-cinemind/data/projects/
+# ===== 运行时生成的数据（项目数据 + 经验库，非代码） =====
+cinemind/data/
 
 # ===== 生成的媒体文件（视频/图片大文件） =====
 generated-videos/
@@ -25,6 +25,10 @@ generated-videos/
 
 # ===== 打包产物 =====
 *.zip
+
+# ===== 本地验证日志与临时数据 =====
+real_smoke*.log
+real_smoke_structured.json
 
 # ===== 编辑器/系统 =====
 .vscode/

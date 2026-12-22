@@ -11,13 +11,20 @@
 
 from __future__ import annotations
 
+import json
+import os
+import tempfile
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
 from core.truth_state import Project
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_EXPERIENCES_PATH = ROOT / "data" / "experiences.json"
 
 
 class ExpStatus(str, Enum):
@@ -54,11 +61,51 @@ class Experience(BaseModel):
 
 
 class ExperienceStore:
-    """经验库：写入纪律 + 分级 + 中文检索。"""
+    """经验库：写入纪律 + 分级 + 中文检索 + 持久化。
 
-    def __init__(self):
+    审计 P1 修复：此前为纯内存态，进程重启即丢失经验，无法支撑长期能力积累；
+    现以原子写持久化到 data/experiences.json（可传 path 注入测试路径）。
+    """
+
+    def __init__(self, path: Path | str | None = None):
+        self.path = Path(path) if path is not None else DEFAULT_EXPERIENCES_PATH
         self.items: dict[str, Experience] = {}
         self._jieba = None
+        self._load()
+
+    def _load(self) -> None:
+        if not self.path.exists():
+            return
+        try:
+            raw = json.loads(self.path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            # 损坏的经验文件不阻塞启动，但绝不静默覆盖：保留原文件待人工检查
+            return
+        for item in raw.get("items", []):
+            try:
+                exp = Experience.model_validate(item)
+                self.items[exp.id] = exp
+            except Exception:
+                continue
+
+    def save(self) -> None:
+        """原子落盘（同目录 tmp + os.replace）。"""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=str(self.path.parent), suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({"kind": "experiences", "items": [
+                    e.model_dump(mode="json") for e in self.items.values()
+                ]}, fh, ensure_ascii=False, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, self.path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
 
     def _tokenize(self, text: str) -> set[str]:
         """中文分词：jieba 精确模式 + 英文/数字小写，去停用词。"""
@@ -83,6 +130,7 @@ class ExperienceStore:
         """AI 提议经验 -> 只能进入 candidate。"""
         exp.status = ExpStatus.CANDIDATE
         self.items[exp.id] = exp
+        self.save()
         return exp.id
 
     def confirm(self, exp_id: str, by: str = "user") -> None:
@@ -93,6 +141,7 @@ class ExperienceStore:
         if exp.status is ExpStatus.CANDIDATE:
             exp.status = ExpStatus.SUPPORTED
             exp.evidence.append(f"confirmed_by:{by}")
+            self.save()
 
     def validate(self, exp_id: str) -> None:
         """实测通过 -> validated（需有测试记录）。"""
@@ -106,6 +155,7 @@ class ExperienceStore:
         exp.status = ExpStatus.VALIDATED
         from core.truth_state import utcnow
         exp.last_validated = utcnow()
+        self.save()
 
     def deprecate(self, exp_id: str, reason: str) -> None:
         exp = self.items.get(exp_id)
@@ -113,6 +163,7 @@ class ExperienceStore:
             raise KeyError(exp_id)
         exp.status = ExpStatus.DEPRECATED
         exp.limitation += f" [已失效: {reason}]"
+        self.save()
 
     def search(self, query: str, *, min_status: ExpStatus = ExpStatus.VALIDATED,
                limit: int = 5) -> list[Experience]:

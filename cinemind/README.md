@@ -1,8 +1,8 @@
 # CineMind AI — 全阶段实现（含可运行入口）
 
 > Grounded Creative Agent｜有事实约束的自主创作智能体
-> 当前进度：**M1–M6 核心 + M7 入口层 + M8 稳定性修复 + M9 实时进度**｜依据收敛版 V1.0
-> 测试：**66 项全过**（43 核心 + 9 入口层 + 7 超时修复 + 7 进度显示）+ 真实模型调用单独通过
+> 当前进度：**M1–M6 核心 + M7 入口层 + M8 稳定性修复 + M9 实时进度 + 审计 P0/P1 修复**｜依据收敛版 V1.0
+> 测试：**74 项全过**（43 核心 + 9 入口层 + 7 超时修复 + 7 进度显示 + 8 审计修复链路回归）+ 真实模型调用单独通过
 
 ## 快速启动
 
@@ -17,7 +17,7 @@ python app.py serve --host 127.0.0.1 --port 8000       # Web 服务
 其他启动方式：
 
 ```bash
-python -m pytest tests -m "not real_model" -v   # 66 passed（Mock）
+python -m pytest tests -m "not real_model" -v   # 74 passed（Mock）
 python -m pytest tests/golden -m real_model -v  # 真实 LLM（限速 1 RPM）
 python app.py chat PRJ_001 "雨中竹林的古装女子"   # 命令行创作
 ```
@@ -86,7 +86,7 @@ python app.py chat PRJ_001 "雨中竹林的古装女子"   # 命令行创作
 
 - `docs/validation-g1.md` — G1 验证记录
 - `docs/metrics-report.md` — 第 14.2 节指标报告
-- `docs/traceability-matrix.md` — **66 项追溯矩阵，全 PASS**（含 M7 入口层 8 项、M8 稳定性 5 项、M9 实时进度 5 项）
+- `docs/traceability-matrix.md` — **78 项追溯矩阵**（R001–R066 模块存在性 + R067–R078 审计修复链路验证；已附审计修正声明，不得以"全 PASS"等同端到端生效）
 - `docs/delivery-template.md` — 交付报告模板 + 红线
 - `docs/adr/ADR-001-model-provider.md` — provider 顶层模块设计例外
 - `docs/adr/ADR-002-runtime-entry-layer.md` — 入口层清单外新增设计例外
@@ -109,6 +109,7 @@ python app.py chat PRJ_001 "雨中竹林的古装女子"   # 命令行创作
 - 未接入真实生成媒体前，不得宣称成片效果/无卡顿已验证。
 - 免费模型限速 1 RPM：含 L2 的完整创作需等待 60 秒以上，界面已明确提示；M7 测试用 Mock Provider，不冒充实测。
 - 参考素材上传按钮为占位（后续版本接入）。
+- 审计修复说明：`../CineMind-Audit/20-P0P1修复验证报告.md`（P0 阻断已解除；真实 LLM 质量与生成→L3 闭环仍为 UNKNOWN）。
 
 ## 下一步（V1 范围外 backlog）
 
