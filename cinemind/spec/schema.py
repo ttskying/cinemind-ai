@@ -68,13 +68,15 @@ class RiskPair(BaseModel):
 
 
 class Stage(BaseModel):
-    """时间轴唯一主干上的阶段；首尾相接由程序校验。"""
+    """时间轴唯一主干上的阶段；首尾相接由程序校验，镜头语法挂到阶段形成分镜表。"""
 
     shot_id: str
     start_frame: int
     end_frame: int
     beat: str = ""
     event_ids: list[str] = Field(default_factory=list)
+    shot_function: str = ""                     # establish / advance / turn / close
+    shot_cue: dict[str, Any] = Field(default_factory=dict)  # 逐阶段镜头与光位调度
 
     @property
     def start_sec(self) -> float:

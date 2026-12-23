@@ -117,6 +117,8 @@ REQUIRED_FIELDS: tuple[tuple[str, str, str], ...] = (
     ("M06", "lighting.source", "光源"),
     ("M06", "lighting.direction", "光位"),
     ("M06", "lighting.color_temp_curve.points", "色温曲线采样点"),
+    ("M07", "timeline.stages[].shot_function", "叙事功能"),
+    ("M07", "timeline.stages[].shot_cue", "逐阶段分镜调度"),
     ("M08", "performance[].character_id", "表演角色绑定"),
     ("M08", "performance[].micro_expression", "微表情"),
     ("M08", "performance[].entry_state", "入镜状态"),
@@ -128,10 +130,15 @@ def missing_required_fields(spec: ProductionSpec) -> list[str]:
     """逐项检查字段级必填结构；返回「模块.字段(中文名)」列表。"""
     missing: list[str] = []
     for module, path, label in REQUIRED_FIELDS:
-        if path.startswith(("performance[]", "characters[]")):
-            collection, attr = path.split("[")[0], path.split(".")[-1]
-            rows = (spec.performance.performances if collection == "performance"
-                    else (spec.characters.characters if spec.characters else []))
+        if path.startswith(("performance[]", "characters[]", "timeline.stages[]")):
+            collection = path.split("[")[0]
+            attr = path.split(".")[-1]
+            if collection == "performance":
+                rows = spec.performance.performances if spec.performance else []
+            elif collection == "characters":
+                rows = spec.characters.characters if spec.characters else []
+            else:
+                rows = spec.timeline.stages if spec.timeline else []
             if not rows or any(not str(getattr(r, attr, "")).strip() for r in rows):
                 missing.append(f"{module}.{path}({label})")
             continue

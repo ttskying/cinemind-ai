@@ -297,6 +297,75 @@ class SpecAuditor:
                   "；".join(perf_issues) or f"表演指纹多样：表情 {u_expr} 种 / 微表情 {u_micro} 种",
                   f"rows={len(rows_all)},unique_micro={u_micro},unique_expr={u_expr}", "M08")
 
+        # 10f. 镜头语法门禁（逐阶段分镜：功能→景别/机位/运镜/构图/光位/切换）
+        stages_all = spec.timeline.stages if spec.timeline else []
+        transitions = spec.transitions.changes if spec.transitions else []
+        forbidden_cues = ("morph", "melt", "融化", "渐变")
+        gm_issues: list[str] = []
+        if not stages_all:
+            gm_issues.append("时间轴无阶段，无法判定镜头语法")
+        for st in stages_all:
+            cue = dict(st.shot_cue or {})
+            if not cue:
+                gm_issues.append(f"{st.shot_id} 缺分镜调度字段")
+                continue
+            fn = st.shot_function or cue.get("shot_function", "")
+            if not str(st.shot_function or "").strip():
+                gm_issues.append(f"{st.shot_id} 未标注叙事功能")
+            cfg = LIBRARY.grammar(fn)
+            if not cfg:
+                gm_issues.append(f"{st.shot_id} 未知叙事功能：{fn}")
+                continue
+            for key, field in (("shot_sizes", "shot_size"), ("angles", "angle"),
+                               ("movements", "movement"), ("compositions", "composition_rule"),
+                               ("lighting", "lighting_source"), ("ratios", "lighting_ratio"),
+                               ("cut_methods", "cut_method")):
+                val = str(cue.get(field, "")).strip()
+                if not val:
+                    gm_issues.append(f"{st.shot_id} 缺{field}")
+                    continue
+                if any(bad in val for bad in forbidden_cues):
+                    gm_issues.append(f"{st.shot_id}.{field} 含未受控形变词")
+            cut = str(cue.get("cut_method", ""))
+            allowed_cuts = set(cfg.get("cut_methods", []))
+            if allowed_cuts and cut not in allowed_cuts:
+                gm_issues.append(f"{st.shot_id} 切换方式 {cut} 不属 {fn} 允许集")
+        for ch in transitions:
+            comp = str(getattr(ch, "completion", ""))
+            if not comp or comp not in ALLOWED_COMPLETIONS:
+                gm_issues.append(f"{getattr(ch, 'change_id', '?')} 完成方式非法：{comp or '空'}")
+        self._add(checks, "shot_grammar", not gm_issues,
+                  "；".join(gm_issues) or f"{len(stages_all)} 个阶段分镜字段齐全且切换合法",
+                  f"stages={len(stages_all)},changes={len(transitions)}", "M07,M09")
+
+        # 10g. 镜头多样性（禁止全片单机位/单景别/单光位）
+        var_issues: list[str] = []
+        if len(stages_all) >= 2:
+            for field in ("shot_size", "movement", "composition_rule", "lighting_source"):
+                vals = [str((st.shot_cue or {}).get(field, "")) for st in stages_all]
+                if len({v for v in vals if v}) < 2:
+                    var_issues.append(f"全片 {field} 未变化（{len(stages_all)} 阶段同一选择）")
+            ratios = [str((st.shot_cue or {}).get("lighting_ratio", "")) for st in stages_all]
+            if len({r for r in ratios if r}) < 2:
+                var_issues.append("全片光比未变化")
+        # 景别跨级必须显式声明切换方式（禁无因跳级）
+        size_rank = {"全景": 1, "中景": 2, "近景": 3, "特写": 4}
+        def _rank(label: str) -> int:
+            if "85mm" in label or "特写" in label:
+                return 4
+            return next((r for k, r in size_rank.items() if k in label), 0)
+        for i in range(len(stages_all) - 1):
+            a, b = stages_all[i], stages_all[i + 1]
+            ra = _rank(str((a.shot_cue or {}).get("shot_size", "")))
+            rb = _rank(str((b.shot_cue or {}).get("shot_size", "")))
+            if ra and rb and abs(ra - rb) >= 2:
+                cut = str((b.shot_cue or {}).get("cut_method", ""))
+                if cut not in ("match_cut", "cut"):
+                    var_issues.append(f"{a.shot_id}→{b.shot_id} 景别跨 {abs(ra-rb)} 级缺显式切换")
+        self._add(checks, "shot_variety", not var_issues,
+                  "；".join(var_issues) or "景别/运镜/构图/光位/光比跨阶段有因果变化",
+                  f"variants={len({str((st.shot_cue or {}).get('shot_size','')) for st in stages_all})}", "M05,M06,M07")
+
         # 10e. 抽象词检测（抽象词必须被具体工艺项承接）
         craft_ids = spec.modules.get("craft_ids", []) if spec.modules else []
         abstract = detect_abstract_terms(_semantic_texts(spec), craft_ids=list(craft_ids))

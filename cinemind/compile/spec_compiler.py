@@ -146,6 +146,16 @@ class SpecCompiler:
             tc = (f"帧 {st.start_frame}-{st.end_frame}" if by_frame
                   else f"{a:.3f}-{b:.3f}s")
             out.append(f"[{st.shot_id}] {tc} | {st.beat} | events={','.join(st.event_ids)}")
+            cue = st.shot_cue or {}
+            if cue:
+                parts = " / ".join(self._lines([
+                    ("功能", st.shot_function), ("景别", cue.get("shot_size")),
+                    ("角度", cue.get("angle")), ("运镜", cue.get("movement")),
+                    ("构图", cue.get("composition_rule")), ("光源", cue.get("lighting_source")),
+                    ("光比", cue.get("lighting_ratio")), ("切换", cue.get("cut_method")),
+                ]))
+                if parts:
+                    out.append("  分镜：" + parts)
         for e in v.events:
             out.append(f"[event] {e.get('id','')} @{e.get('stage_id','')} {e.get('action','')}")
         return out

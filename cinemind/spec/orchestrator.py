@@ -150,6 +150,77 @@ def _build_performances(stages: list[Any], chars: list[Character],
     return rows, chosen_ids
 
 
+# 叙事功能 → 分镜调度（全局风格锁定，逐阶段镜头有因果变化）
+SHOT_FUNCTION_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "establish": ("开场", "建立", "交代", "全景", "环境", "空镜"),
+    "advance": ("推进", "发展", "对话", "行走", "动作", "准备"),
+    "turn": ("转折", "冲突", "去世", "离世", "离体", "突然", "意外", "争执", "惊讶"),
+    "close": ("重逢", "收束", "定格", "结尾", "结束", "释然", "温馨", "落幕"),
+}
+CUE_GROUPS: tuple[tuple[str, str], ...] = (
+    ("shot_sizes", "shot_size"),
+    ("angles", "angle"),
+    ("movements", "movement"),
+    ("compositions", "composition_rule"),
+    ("lighting", "lighting_source"),
+    ("ratios", "lighting_ratio"),
+    ("cut_methods", "cut_method"),
+)
+
+
+def _infer_shot_function(beat: str, user_input: str, idx: int, total: int) -> str:
+    for fn, kws in SHOT_FUNCTION_KEYWORDS.items():
+        if any(k in beat for k in kws):
+            return fn
+    if idx == 0:
+        return "establish"
+    if idx == total - 1 and total > 1:
+        return "close"
+    for fn, kws in SHOT_FUNCTION_KEYWORDS.items():
+        if any(k in user_input for k in kws):
+            return ("turn" if fn == "turn" else "advance") if idx % 2 else "advance"
+    return "turn" if idx % 2 else "advance"
+
+
+def _build_shot_cues(stages: list[Any], user_input: str) -> list[str]:
+    """按叙事功能从镜头语法确定性选景气，写入 Stage.shot_cue；返回工艺项 ID。"""
+    used: dict[str, set[str]] = {field: set() for _, field in CUE_GROUPS}
+    prev: dict[str, str] = {}
+    chosen_ids: list[str] = []
+    total = len(stages)
+    for idx, st in enumerate(stages):
+        fn = _infer_shot_function(st.beat, user_input, idx, total)
+        cfg = LIBRARY.grammar(fn) or {}
+        seed = f"{user_input[:80]}|{st.shot_id}|{fn}"
+        cue: dict[str, Any] = {"shot_function": fn,
+                               "continuity": cfg.get("continuity", "")}
+        for key, field in CUE_GROUPS:
+            items = [str(x) for x in cfg.get(key, [])]
+            if not items:
+                continue
+            start = _stable_index(f"{seed}|{field}", len(items))
+            picked = None
+            for offset in range(len(items)):
+                cand = items[(start + offset) % len(items)]
+                if cand not in used[field] and cand != prev.get(field):
+                    picked = cand
+                    break
+            if picked is None:
+                picked = items[(start + 1) % len(items)] if items[start] == prev.get(field) else items[start]
+            cue[field] = (LIBRARY.get(picked).zh or picked) if LIBRARY.get(picked) else picked
+            used[field].add(picked)
+            prev[field] = picked
+        gid = cfg.get("grammar_id")
+        if gid:
+            chosen_ids.append(str(gid))
+        extra = [cue.get("shot_size"), cue.get("movement"), cue.get("composition_rule"),
+                 cue.get("lighting_source")]
+        chosen_ids.extend(str(x) for x in extra if x)
+        st.shot_function = fn
+        st.shot_cue = cue
+    return chosen_ids
+
+
 def load_roles() -> dict[str, Any]:
     return yaml.safe_load(ROLES_PATH.read_text(encoding="utf-8"))
 
@@ -200,6 +271,7 @@ class SpecOrchestrator:
                                 beat=str(beat), event_ids=[]))
         events = [{"id": f"e{i+1}", "stage_id": st.shot_id, "action": st.beat}
                   for i, st in enumerate(stages)]
+        shot_cue_ids = _build_shot_cues(stages, user_input)
 
         # M03 身份锁定：locked FACT 直接成为不可漂移锚
         chars: list[Character] = []
@@ -213,10 +285,11 @@ class SpecOrchestrator:
                                immutable_fields=["五官", "发型", "服装"])]
         trait_ids = _assign_traits(chars, user_input)
 
-        # M09 变化四元组：每阶段边界一条，完成方式一律 cut
+        # M09 变化四元组：每阶段边界一条，完成方式由镜头语法的 cut_method 决定
         changes = [Change(change_id=f"c{i+1}", stage_id=st.shot_id,
                           trigger=f"进入阶段{i+1}", carrier="画面",
-                          direction="按阶段顺序", completion="cut",
+                          direction="按阶段顺序",
+                          completion=str(st.shot_cue.get("cut_method") or "cut"),
                           anchor_frames=[st.start_frame])
                    for i, st in enumerate(stages)]
 
@@ -285,7 +358,7 @@ class SpecOrchestrator:
             acceptance=AcceptanceSpec(program_checks=REGISTRY.required_checks(),
                                       visual_checks=["身份一致", "无卡顿", "无融化"],
                                       evidence_frames=[], verdict="UNKNOWN"),
-            modules={"craft_ids": LIBRARY.resolve(craft_ids + trait_ids + perf_craft_ids)["kept"]},
+            modules={"craft_ids": LIBRARY.resolve(craft_ids + trait_ids + perf_craft_ids + shot_cue_ids)["kept"]},
         )
         return spec
 

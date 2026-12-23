@@ -1,0 +1,85 @@
+# 工艺库 · 镜头语法子域（逐阶段分镜调度）
+# 纪律：全局 M05 锁定摄影风格基线，逐阶段 M07 按叙事功能调度景别/角度/运镜/构图/光位/光比。
+# 变化必须有叙事功能依据与显式切换方式（cut/match_cut/stable_settle），禁止无因乱切与融化。
+domain: shot_grammar
+version: "0.1"
+items:
+  - id: G-001
+    label: 建立语法
+    zh: "开场交代空间与人物关系：全景/中景起步，固定或匀速横移，光线建立时间感"
+    en: "establishing grammar: wide/medium opening, static or lateral move, light sets time"
+    effect: "给观众空间坐标，避免一上来就贴脸特写"
+    applicable: ["establish", "开场建立"]
+    conflicts: ["G-003"]
+    risk_tags: ["空间不清", "裁头"]
+    model_support: unknown
+  - id: G-002
+    label: 推进语法
+    zh: "事件推进：中景/近景配合越肩或缓推，视线留白指向动作对象，光比随冲突收紧"
+    en: "advance grammar: medium/close with over-shoulder or slow push, look-space toward action"
+    effect: "视线与动作因果清晰，避免全片固定机位"
+    applicable: ["advance", "事件推进"]
+    conflicts: []
+    risk_tags: ["越轴", "视线错位"]
+    model_support: unknown
+  - id: G-003
+    label: 转折语法
+    zh: "情绪转折：近景/特写锁焦，机位固定留白，光位与光比切换但只用 cut 完成"
+    en: "turn grammar: close-up lock, static camera, light shift via cut only"
+    effect: "把情绪转折落在光与景别上，不用融化渐变"
+    applicable: ["turn", "情绪转折"]
+    conflicts: ["G-001"]
+    risk_tags: ["情绪过曝", "面部死黑"]
+    model_support: unknown
+  - id: G-004
+    label: 收束语法
+    zh: "收束定格：回到中景/全景，中心对称或引导线收束，暖调实用光与稳定收尾"
+    en: "close grammar: return to medium/wide, symmetry or leading lines, warm practical light"
+    effect: "与开场呼应，形成完整视觉弧线"
+    applicable: ["close", "收束定格"]
+    conflicts: []
+    risk_tags: ["收尾空镜", "光比跳变"]
+    model_support: unknown
+
+# 叙事功能 → 候选工艺项与连续性约束（增删功能只改此段，不动 Python）
+functions:
+  establish:
+    grammar_id: G-001
+    shot_sizes: [C-008, C-006]
+    angles: [C-009]
+    movements: [C-011, C-012]
+    compositions: [K-001, K-003, K-004]
+    lighting: [L-003, L-005]
+    ratios: ["1:2", "1:3"]
+    cut_methods: [cut, match_cut]
+    continuity: "首镜建立空间；若下一段进入特写，须经中景或明确 match_cut 承接"
+  advance:
+    grammar_id: G-002
+    shot_sizes: [C-006, C-007]
+    angles: [C-009, C-010]
+    movements: [C-012, C-003, C-011]
+    compositions: [K-001, K-003]
+    lighting: [L-001, L-003]
+    ratios: ["1:3", "1:4"]
+    cut_methods: [match_cut, cut]
+    continuity: "越肩/缓推须保持同一侧轴线，视线方向与上一段出镜状态一致"
+  turn:
+    grammar_id: G-003
+    shot_sizes: [C-007, C-002]
+    angles: [C-009]
+    movements: [C-011]
+    compositions: [K-002, K-005]
+    lighting: [L-004, L-005, L-001]
+    ratios: ["1:4", "1:3"]
+    cut_methods: [cut]
+    continuity: "光位与色温变化仅在阶段切点以 cut 完成，禁止中途渐变或融化"
+  close:
+    grammar_id: G-004
+    shot_sizes: [C-006, C-008]
+    angles: [C-009, C-010]
+    movements: [C-011, C-003]
+    compositions: [K-002, K-005, K-004]
+    lighting: [L-004, L-003]
+    ratios: ["1:2", "1:3"]
+    cut_methods: [cut, match_cut]
+    continuity: "光比与色温回归开场区间，末帧定格供下一段首帧承接"

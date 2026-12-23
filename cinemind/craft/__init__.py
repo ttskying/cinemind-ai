@@ -66,6 +66,7 @@ class CraftLibrary:
         self.path = Path(path) if path else CRAFT_DIR
         self._items: dict[str, CraftItem] = {}
         self._versions: dict[str, str] = {}
+        self._grammars: dict[str, dict[str, Any]] = {}
         self._load()
 
     def _load(self) -> None:
@@ -73,6 +74,9 @@ class CraftLibrary:
             data = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
             domain = data.get("domain", f.stem)
             self._versions[domain] = str(data.get("version", "0.1"))
+            if domain == "shot_grammar":
+                for fn, cfg in (data.get("functions") or {}).items():
+                    self._grammars[fn] = dict(cfg)
             for raw in data.get("items", []):
                 item = CraftItem(
                     id=raw["id"], domain=domain, label=raw.get("label", ""),
@@ -91,6 +95,14 @@ class CraftLibrary:
 
     def domains(self) -> list[str]:
         return sorted(self._versions)
+
+    def grammars(self) -> dict[str, dict[str, Any]]:
+        """叙事功能 → 镜头语法（数据即能力，增删功能不改 Python 引擎）。"""
+        return {k: dict(v) for k, v in self._grammars.items()}
+
+    def grammar(self, function: str) -> dict[str, Any] | None:
+        cfg = self._grammars.get(function)
+        return dict(cfg) if cfg else None
 
     def items(self, domain: str | None = None) -> list[CraftItem]:
         return [i for i in self._items.values() if domain is None or i.domain == domain]
