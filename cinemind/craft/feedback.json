@@ -1,0 +1,746 @@
+{
+  "version": "0.1",
+  "records": {
+    "L-001": {
+      "hits": 12,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.8,
+        1.0,
+        1.0,
+        1.0,
+        0.8,
+        1.0,
+        1.0,
+        0.8
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "t1",
+          "verdict": "PASS",
+          "score": 0.8,
+          "evidence": ""
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "t1",
+          "verdict": "PASS",
+          "score": 0.8,
+          "evidence": ""
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "t1",
+          "verdict": "PASS",
+          "score": 0.8,
+          "evidence": ""
+        }
+      ],
+      "mean_score": 0.95,
+      "state": "promoted"
+    },
+    "C-002": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    },
+    "K-001": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    },
+    "O-001": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    },
+    "O-004": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    },
+    "S-003": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    },
+    "M-001": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    },
+    "M-002": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    },
+    "P-001": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    },
+    "N-003": {
+      "hits": 9,
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "history": [
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "spec/registry.py"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        },
+        {
+          "case_id": "mig_396ede06",
+          "verdict": "PASS",
+          "score": 1.0,
+          "evidence": "ref_text"
+        }
+      ],
+      "mean_score": 1.0,
+      "state": "promoted"
+    }
+  }
+}

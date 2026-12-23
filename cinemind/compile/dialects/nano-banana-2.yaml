@@ -1,0 +1,22 @@
+# 提示词方言 · 图像模型（英文优先，负面词置于末尾）
+id: nano-banana-2
+version: "1.0"
+language: en
+timecode_format: sec
+negative_position: end
+max_length: 4000
+capabilities_required: [text_to_image]
+sections:
+  M01: "[M01 PRODUCTION PARAMS]"
+  M02: "[M02 STYLE BIBLE]"
+  M03: "[M03 CHARACTER LOCK]"
+  M04: "[M04 ART DIRECTION]"
+  M05: "[M05 CAMERA & COMPOSITION]"
+  M06: "[M06 LIGHTING]"
+  M07: "[M07 TIMELINE]"
+  M08: "[M08 PERFORMANCE & MICRO-EXPRESSION]"
+  M09: "[M09 CHANGES & TRANSITIONS]"
+  M10: "[M10 AUDIO]"
+  M11: "[M11 NEGATIVE / RISK PAIRS]"
+  M12: "[M12 ACCEPTANCE]"
+lock_template: "IDENTITY LOCK: {identity_lock} | IMMUTABLE: {immutable_fields}"

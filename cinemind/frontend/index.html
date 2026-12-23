@@ -117,8 +117,29 @@
   .composer textarea::placeholder{color:var(--ink-3)}
   .tools{display:flex;align-items:center;gap:8px;margin-top:9px}
   .tools .spacer{flex:1}
-  .chip{font-size:11px;color:var(--ink-3);border:1px dashed var(--line);
-    border-radius:6px;padding:5px 9px;cursor:not-allowed}
+  .chip{font-size:11px;color:var(--ink-2);border:1px solid var(--line);background:var(--panel-2);
+    border-radius:6px;padding:5px 9px;cursor:pointer}
+  .chip:hover{border-color:var(--accent);color:var(--accent)}
+  .chip:disabled{opacity:.45;cursor:not-allowed}
+  .spec-box{margin-top:10px}
+  .spec-box textarea{width:100%;height:130px;resize:vertical;background:#0a0d12;
+    border:1px solid var(--line);border-radius:7px;padding:8px 10px;font-family:var(--mono);
+    font-size:10.5px;line-height:1.5;outline:none}
+  .spec-box textarea:focus{border-color:var(--accent)}
+  .spec-actions{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
+  .spec-actions button{font-size:11px;border:1px solid var(--line);background:var(--panel-2);
+    border-radius:6px;padding:4px 9px;color:var(--ink-2)}
+  .spec-actions button:hover{border-color:var(--accent);color:var(--accent)}
+  .prompt-box{white-space:pre-wrap;word-break:break-word;background:#0a0d12;border:1px solid var(--line);
+    border-radius:7px;padding:9px 10px;font-family:var(--mono);font-size:10.5px;line-height:1.55;
+    max-height:260px;overflow:auto;color:var(--ink-2)}
+  .lint-issue{border-left:2px solid var(--fail);padding:6px 8px;margin:6px 0;background:rgba(248,113,113,.06);
+    border-radius:0 6px 6px 0;font-size:11px}
+  .lint-issue .hint{color:var(--accent);font-size:10.5px;margin-top:3px}
+  .modal textarea{width:100%;height:92px;resize:vertical;background:#0a0d12;border:1px solid var(--line);
+    border-radius:7px;padding:9px 11px;outline:none;font-size:12px;margin-bottom:12px}
+  .modal input[type=file]{border:none;padding:0;margin-bottom:12px;font-size:12px;color:var(--ink-2)}
+  .modal .row{display:flex;gap:8px;justify-content:flex-end}
   .toggle{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-2);cursor:pointer}
   .toggle input{accent-color:var(--accent)}
   select{background:#0a0d12;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11px;outline:none}
@@ -128,7 +149,7 @@
   .hint{font-size:10px;color:var(--ink-3);margin-top:7px}
 
   /* ---------- 右侧面板 ---------- */
-  .tabs{display:flex;border-bottom:1px solid var(--line)}
+  .tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--line)}
   .tab{flex:1;text-align:center;padding:10px 0;font-size:12px;color:var(--ink-3);
     border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none}
   .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
@@ -197,7 +218,8 @@
       <div class="composer">
         <textarea id="input" placeholder="描述你的创作想法，或给出局部修改指令…（Enter 发送，Shift+Enter 换行）"></textarea>
         <div class="tools">
-          <button class="chip" title="参考素材上传将在后续版本接入">＋ 参考素材</button>
+          <button class="chip" id="specBtn" title="程序确定性组装 12 模块规格并编译提示词（零 LLM、秒级）">⚙ 生成规格</button>
+          <button class="chip" id="refBtn" title="上传参考视频/图片或粘贴参考提示词，做结构体检与三层逆向">＋ 参考素材</button>
           <label class="toggle" title="按需开启：新上下文独立复审，免费模型下多等约 60 秒"><input type="checkbox" id="l2"> L2 独立审查</label>
           <select id="mode">
             <option value="execution">执行版</option>
@@ -217,6 +239,9 @@
         <button class="tab active" data-tab="facts">项目事实</button>
         <button class="tab" data-tab="checks">检查报告</button>
         <button class="tab" data-tab="history">交付历史</button>
+        <button class="tab" data-tab="spec">规格与提示词</button>
+        <button class="tab" data-tab="video">长视频衔接</button>
+        <button class="tab" data-tab="craft">范式与工艺</button>
       </div>
       <div class="panel-body" id="panelBody">
         <div class="empty">选择项目后显示</div>
@@ -236,9 +261,23 @@
   </div>
 </div>
 
+<div class="modal-mask" id="refMask">
+  <div class="modal" style="width:440px">
+    <h3>参考素材 · 结构体检与三层逆向</h3>
+    <input type="file" id="refFile" accept="video/*,image/*,.txt,.md">
+    <textarea id="refText" placeholder="或粘贴参考提示词文本（OBSERVED 结构体检，不虚构原提示词还原）"></textarea>
+    <label class="toggle" style="margin-bottom:12px"><input type="checkbox" id="refAnalyze" checked> 上传后自动做结构体检与范式迁移</label>
+    <div class="row">
+      <button id="cancelRef">取消</button>
+      <button class="primary" id="confirmRef">提交分析</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 let currentId = null, currentProject = null, lastDelivery = null;
+let lastSpec = null, lastSpecText = '', lintTimer = null;
 let activeTab = 'facts', busy = false;
 
 /* ---------- 工具 ---------- */
@@ -252,7 +291,14 @@ const CHECK_LABELS = {
   state_legal:'状态合法性', locked_intact:'锁定事实完整性', model_capable:'模型能力匹配',
   modify_scope:'修改范围合规', semantic_fixed_camera:'固定机位与环绕冲突',
   semantic_dialogue:'无对白却出现台词', semantic_action_overload:'单镜动作过载',
-  finish_reason:'生成完整性'
+  finish_reason:'生成完整性',
+  module_completeness:'12 模块齐全率', field_completeness:'字段级必填约束',
+  abstract_word_detection:'抽象词检测', frame_equation:'帧数等式',
+  timeline_contiguous:'时间轴首尾相接', change_quadruple:'变化四元组',
+  completion_allowed:'受控完成方式', risk_double_write:'风险双写配对',
+  curve_binding:'三曲线绑定', identity_lock:'身份锁定', style_lock:'风格锁定',
+  craft_conflicts:'工艺冲突消解', params_capable:'模型能力兼容',
+  prompt_length:'提示词长度', module_registration:'模块注册合规'
 };
 const checkName = (c) => {
   const raw = c.requirement || c.name || c.check || c.id || '未命名校验项';
@@ -383,6 +429,36 @@ function renderPanel(){
         <div class="detail">${esc(checkEvidence(c))}</div></div>
       </div>`).join('') : '<div class="empty">尚无检查报告<br>发送一次创作指令后显示</div>') +
       (lastDelivery?.honest_note ? `<div class="honest" style="margin-top:12px">${esc(lastDelivery.honest_note)}</div>` : '');
+  } else if(activeTab==='spec'){
+    const gate = lastDelivery?.spec_audit || lastSpec?.spec_audit;
+    const checks = gate?.checks || [];
+    body.innerHTML = `<div class="report-head">生产规格书 · 程序确定性编译（ADR-003）</div>
+      <div class="spec-actions">
+        <button id="genSpecBtn">⚙ 组装 12 模块规格</button>
+        <button id="lintSpecBtn">实时体检</button>
+      </div>
+      <div id="lintBox">${lastSpec?.lint ? lintHtml(lastSpec.lint) : ''}</div>
+      ${checks.length ? checksHtml(checks) : ''}
+      ${lastSpec?.compile ? `<div class="report-head" style="margin-top:10px">方言 ${esc(lastSpec.compile.dialect)} · digest ${esc((lastSpec.compile.digest||'').slice(0,16))} · spec ${esc(lastSpec.compile.spec_version)} / craft ${esc(lastSpec.compile.craft_version)}</div>` : ''}
+      ${lastSpec?.compiled_prompt ? `<div class="spec-box"><div class="report-head">渲染提示词（LLM 不碰格式）</div>
+        <textarea id="specJson" spellcheck="false" placeholder="可在此编辑规格 JSON，输入后自动实时体检（字段级必填 / 抽象词 / 时间轴）" style="height:100px">${esc(lastSpecText)}</textarea>
+        <div class="prompt-box" id="promptBox">${esc(lastSpec.compiled_prompt)}</div></div>` :
+        `<div class="empty">点击「组装 12 模块规格」<br>零 LLM、毫秒级生成完整规格与提示词</div>`}`;
+    const gb=$('genSpecBtn'); if(gb) gb.onclick=generateSpec;
+    const lb=$('lintSpecBtn'); if(lb) lb.onclick=()=>runLint($('specJson')?.value);
+    const sj=$('specJson'); if(sj) sj.oninput=()=>{ clearTimeout(lintTimer);
+      lintTimer=setTimeout(()=>runLint(sj.value),450); };
+  } else if(activeTab==='video'){
+    body.innerHTML = `<div class="report-head">长视频切分 · 衔接 · 可重放合成脚本</div>
+      <div class="spec-actions"><button id="stitchBtn">生成切分与衔接方案</button></div>
+      <div id="stitchBox">${lastSpec?.stitch ? stitchHtml(lastSpec.stitch) : '<div class="empty">按 DP 最优选切点 + 边界状态包 + 动量延续/稳定收束生成</div>'}</div>`;
+    const sb=$('stitchBtn'); if(sb) sb.onclick=generateStitch;
+  } else if(activeTab==='craft'){
+    body.innerHTML = `<div class="report-head">工艺库 · 已验证范式 · 回归案例集</div>
+      <div class="spec-actions"><button id="regBtn">跑规格回归</button><button id="craftBtn">刷新能力清单</button></div>
+      <div id="craftBox">${lastSpec?.craft ? craftHtml(lastSpec.craft) : '<div class="empty">点击「刷新能力清单」查看词表与已晋级范式</div>'}</div>`;
+    const rb=$('regBtn'); if(rb) rb.onclick=runRegression;
+    const cb=$('craftBtn'); if(cb) cb.onclick=loadCraft;
   } else {
     const hs = currentProject.history || [];
     const outs = currentProject.outputs || [];
@@ -401,6 +477,120 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
   t.classList.add('active'); activeTab = t.dataset.tab; renderPanel();
 });
+
+/* ---------- 生产规格 / 实时体检 / 长视频 / 范式库 ---------- */
+function lintHtml(l){
+  const iss = l.issues || [];
+  if(!iss.length) return `<div class="v PASS">实时体检 PASS · ${l.checks?.length||0} 项 · ${l.elapsed_ms||0}ms</div>`;
+  return `<div class="v ${esc(l.status)}">实时体检 ${esc(l.status)} · ${iss.length} 项待修 · ${l.elapsed_ms||0}ms</div>` +
+    iss.map(i=>`<div class="lint-issue"><b>${esc(i.check)}</b> [${esc(i.module||'')}] ${esc(i.detail)}
+      <div class="hint">建议：${esc(i.hint||'')}</div></div>`).join('');
+}
+function stitchHtml(s){
+  const segs=s.segments||{}, plan=s.stitch_plan||{}, sc=s.script||{};
+  return `<div class="report-head">DP 切分 ${segs.count||0} 段 · 覆盖 ${segs.frames_covered||0}/${segs.frames_expected||0} 帧 ·
+      ${esc(segs.coverage_complete?'完整':'不完整')} · 总代价 ${esc(segs.total_dp_cost)}</div>
+    <div class="v ${esc(plan.status||'UNKNOWN')}">接缝方案 ${esc(plan.status||'UNKNOWN')} · ${plan.count||0} 处</div>
+    ${(plan.seams||[]).map(x=>`<div class="fact" style="margin-top:8px">
+      <div class="k">seam #${x.index} · ${esc(x.prev_id)} → ${esc(x.next_id)} @帧 ${x.frame}</div>
+      <div class="v" style="font-size:11px">${esc(x.method)} · Δ色温 ${x.color_temp_delta}K</div>
+      <div class="meta"><span>动量=${esc(x.momentum_vector?.continuity||'none')}</span>
+        <span>稳定收束=${x.settle_frames||0}帧</span></div>
+      <div class="meta">${esc(x.reason)}</div></div>`).join('')}
+    <div class="report-head" style="margin-top:10px">合成脚本 ${esc(sc.status||'')} · ${esc(sc.out_path||'')}</div>
+    <div class="prompt-box">${esc((sc.text||'').slice(0,1800))}</div>
+    <div class="honest">${esc(s.honest||'')}</div>`;
+}
+function craftHtml(c){
+  const pats=c.patterns?.patterns||{}, reg=c.regression;
+  return `<div class="report-head">工艺库 ${esc(c.craft_version)} · ${c.item_count||0} 项 · ${(c.domains||[]).length} 子域</div>
+    <div class="v UNKNOWN">方言 ${(c.dialects||[]).join(', ')}</div>
+    <div class="v UNKNOWN">已验证范式 ${Object.values(pats).filter(p=>p.state==='validated').length} 条</div>
+    ${reg?`<div class="report-head" style="margin-top:10px">回归案例集 ${esc(reg.status)} · PASS ${reg.counts?.PASS||0} / FAIL ${reg.counts?.FAIL||0}</div>
+      ${(reg.cases||[]).map(x=>`<div class="fact"><div class="k">${esc(x.id)} ${esc(x.name)}</div>
+        <div class="v" style="font-size:11px">${esc(x.status)} · ${x.frames}/${x.frames_expected} 帧 · 3次编译一致=${x.reproducible_3x} · 模块覆盖 ${Math.round((x.structure_coverage||0)*100)}%</div></div>`).join('')}
+      <div class="honest">${esc(reg.honest||'')}</div>`:''}`;
+}
+async function generateSpec(){
+  if(!currentId){ alert('请先选择项目'); return; }
+  try{
+    const d=await api('/api/projects/'+encodeURIComponent(currentId)+'/spec',{
+      method:'POST',body:JSON.stringify({message:$('input').value.trim()||currentProject.title,dialect:'generic-zh'})});
+    lastSpec=Object.assign({},lastSpec,d);
+    lastSpecText=JSON.stringify(d.spec,null,2);
+    lastSpec.lint=await api('/api/projects/'+encodeURIComponent(currentId)+'/lint',{
+      method:'POST',body:JSON.stringify({spec:d.spec,dialect:'generic-zh'})});
+    renderPanel();
+  }catch(e){ alert('规格组装失败：'+e.message); }
+}
+async function runLint(text){
+  if(!currentId) return;
+  try{
+    let spec;
+    try{ spec=JSON.parse(text); }catch(err){
+      $('lintBox').innerHTML=`<div class="lint-issue"><b>JSON 语法错误</b> ${esc(err.message)}</div>`; return;
+    }
+    const l=await api('/api/projects/'+encodeURIComponent(currentId)+'/lint',{
+      method:'POST',body:JSON.stringify({spec,dialect:'generic-zh'})});
+    if(lastSpec) lastSpec.lint=l;
+    $('lintBox').innerHTML=lintHtml(l);
+  }catch(e){ $('lintBox').innerHTML=`<div class="lint-issue">${esc(e.message)}</div>`; }
+}
+async function generateStitch(){
+  if(!currentId){ alert('请先选择项目'); return; }
+  try{
+    const s=await api('/api/projects/'+encodeURIComponent(currentId)+'/stitch',{
+      method:'POST',body:JSON.stringify({message:$('input').value.trim()||currentProject.title,max_segment_seconds:5})});
+    if(!lastSpec) lastSpec={}; lastSpec.stitch=s; renderPanel();
+  }catch(e){ alert('切分失败：'+e.message); }
+}
+async function loadCraft(){
+  try{
+    const c=await api('/api/craft');
+    if(!lastSpec) lastSpec={}; lastSpec.craft=c; renderPanel();
+  }catch(e){ alert('加载工艺库失败：'+e.message); }
+}
+async function runRegression(){
+  try{
+    const r=await api('/api/regression',{method:'POST',body:'{}'});
+    if(!lastSpec) lastSpec={}; lastSpec.craft=Object.assign({},lastSpec.craft,{regression:r}); renderPanel();
+  }catch(e){ alert('回归失败：'+e.message); }
+}
+
+/* ---------- 参考素材上传与三层逆向 ---------- */
+$('refBtn').onclick=()=>{ if(!currentId){ alert('请先选择项目'); return; } $('refMask').classList.add('show'); };
+$('cancelRef').onclick=()=>$('refMask').classList.remove('show');
+$('confirmRef').onclick=async()=>{
+  const file=$('refFile').files[0], text=$('refText').value.trim();
+  if(!file && !text){ alert('请选择文件或粘贴参考提示词文本'); return; }
+  const payload={analyze:$('refAnalyze').checked,new_story:text||file.name};
+  try{
+    if(file){
+      const b64=await new Promise((res,rej)=>{
+        const rd=new FileReader(); rd.onload=()=>res(rd.result); rd.onerror=rej; rd.readAsDataURL(file);
+      });
+      const kind=file.type.startsWith('video')?'video':(file.type.startsWith('image')?'image':'text');
+      payload.kind=kind; payload.content_base64=b64; payload.filename=file.name;
+      if(kind==='text' && !text){
+        try{ payload.text=decodeURIComponent(escape(atob(b64.split(',')[1]))); }
+        catch(_){ payload.text=atob(b64.split(',')[1]); }
+      }
+    }else{ payload.kind='text'; payload.text=text; }
+    const r=await api('/api/projects/'+encodeURIComponent(currentId)+'/references',{
+      method:'POST',body:JSON.stringify(payload)});
+    $('refMask').classList.remove('show'); $('refText').value=''; $('refFile').value='';
+    const pipe=r.pipeline||{}, chk=pipe.structure_check||pipe.layers?.inferred?.structure_check;
+    const wrap=document.createElement('div'); wrap.className='msg ai';
+    wrap.innerHTML=`<div class="who">参考素材 · ${esc(r.asset?.kind)} · ${esc(r.asset?.upload||'')}</div>
+      <div class="bubble">${chk?`<b>确定性结构体检：${esc(chk.status)}</b>（${chk.counts?.PASS||0} PASS / ${chk.counts?.FAIL||0} FAIL）
+        <div style="margin-top:8px">${(chk.checks||[]).map(c=>`<div>${esc(c.status)} · ${esc(c.check)} — ${esc(c.detail)}</div>`).join('')}</div>`:'未执行结构体检'}
+        ${pipe.migration?`<div style="margin-top:10px"><b>迁移测试：</b>${esc(pipe.migration.status)} · 可迁移=${pipe.migration.transferable}</div>`:''}
+        ${pipe.layers?.inferred?`<div style="margin-top:8px"><b>三层逆向：</b>OBSERVED ${pipe.layers.observed?.observations?.length||0} 条 → INFERRED ${pipe.layers.inferred?.structure_status||'UNKNOWN'} → CREATED ${pipe.layers.created?.patterns?.length||0} 条范式</div>`:''}
+      </div>
+      <div class="honest">${esc(pipe.honest||'仅陈述可观察事实，不虚构原始提示词还原')}</div>`;
+    $('messages').appendChild(wrap); $('messages').scrollTop=1e9;
+  }catch(e){ alert('参考分析失败：'+e.message); }
+};
 
 /* ---------- 创作 ---------- */
 async function send(){
@@ -493,6 +683,7 @@ async function send(){
 }
 
 $('sendBtn').onclick = send;
+$('specBtn').onclick = generateSpec;
 $('input').onkeydown = (e) => {
   if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); }
 };

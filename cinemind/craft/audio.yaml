@@ -1,0 +1,31 @@
+# 工艺库 · 声音与音乐子域
+domain: audio
+version: "0.1"
+items:
+  - id: A-001
+    label: 情绪曲线绑定
+    zh: "音乐强度曲线与情绪曲线共用同一 curve_id 与采样点"
+    en: "music intensity shares curve_id and sample points with emotion curve"
+    effect: "音画情绪同步"
+    applicable: ["长视频", "音乐"]
+    conflicts: []
+    risk_tags: ["卡点错位"]
+    model_support: unknown
+  - id: A-002
+    label: 音效卡点
+    zh: "每个关键变化在对应帧号放置一次音效，不重复不提前"
+    en: "one sfx per key change at its exact frame"
+    effect: "变化可听可判定"
+    applicable: ["变化", "转场"]
+    conflicts: []
+    risk_tags: ["音效重复"]
+    model_support: unknown
+  - id: A-003
+    label: 环境底噪连续
+    zh: "跨段环境底噪连续，接缝处不重置、不静音"
+    en: "ambient bed continuous across seams, no reset"
+    effect: "消除接缝听感断裂"
+    applicable: ["长视频", "合成"]
+    conflicts: []
+    risk_tags: ["接缝静音"]
+    model_support: unknown

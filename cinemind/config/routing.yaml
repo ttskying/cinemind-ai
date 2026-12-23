@@ -1,0 +1,30 @@
+# 外接 LLM 路由表（数据即能力：增删模型/任务不改动 Python 引擎）
+# 纪律：密钥只从环境变量读取；能力档案不存在或能力未显式 true 一律不得放行。
+version: "1.0"
+mode: single_pass_default
+
+adapters:
+  beatapi:
+    type: provider
+    profile: hy4-flash-free
+    base_url_env: LLM_BASE_URL
+    api_key_env: LLM_API_KEY
+    model_env: LLM_MODEL
+    rpm_env: LLM_RATE_LIMIT_RPM
+    retry_env: LLM_RETRY_AFTER_SECONDS
+  openai_compat:
+    type: openai_compat
+    profile: null            # 通过外部模型能力档案显式声明后方可使用
+    base_url_env: EXTERNAL_LLM_BASE_URL
+    api_key_env: EXTERNAL_LLM_API_KEY
+    model_env: EXTERNAL_LLM_MODEL
+    rpm_env: EXTERNAL_LLM_RPM
+    retry_env: EXTERNAL_LLM_RETRY_AFTER_SECONDS
+
+routes:
+  create:             [beatapi]
+  intent_parse:       [beatapi, openai_compat]
+  slot_fill:          [beatapi, openai_compat]
+  review:             [beatapi, openai_compat]
+  reference_reverse:  [beatapi, openai_compat]
+  vision_qa:          [beatapi, openai_compat]

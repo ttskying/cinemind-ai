@@ -1,0 +1,31 @@
+# 工艺库 · 镜头光学子域
+domain: lens
+version: "0.1"
+items:
+  - id: S-001
+    label: 无眩光
+    zh: "无镜头眩光、无鬼影，光源仅在画内可见时产生光晕"
+    en: "no lens flare or ghosting"
+    effect: "避免生成模型臆造光斑"
+    applicable: ["通用"]
+    conflicts: ["S-002"]
+    risk_tags: ["臆造光斑"]
+    model_support: unknown
+  - id: S-002
+    label: 逆光光晕
+    zh: "仅主光源方向出现轻微柔光晕，强度全程一致"
+    en: "subtle consistent bloom toward key light only"
+    effect: "氛围统一"
+    applicable: ["逆光", "天堂"]
+    conflicts: ["S-001"]
+    risk_tags: ["光晕闪烁"]
+    model_support: unknown
+  - id: S-003
+    label: 焦点锁定
+    zh: "焦点锁定在主体眼部，全程不自动追焦、不呼吸"
+    en: "focus locked on eyes, no hunting or breathing"
+    effect: "避免焦点漂移"
+    applicable: ["特写", "表演"]
+    conflicts: []
+    risk_tags: ["焦点漂移"]
+    model_support: unknown

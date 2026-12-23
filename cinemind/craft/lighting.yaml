@@ -1,0 +1,58 @@
+# 工艺库 · 灯光子域（craft v0.1）
+domain: lighting
+version: "0.1"
+items:
+  - id: L-001
+    label: 侧逆光
+    zh: "侧后方 45° 硬光勾勒轮廓，面部保留微弱补光"
+    en: "hard rim light at 45deg side-back, subtle face fill"
+    effect: "人物与背景分离，轮廓清晰"
+    applicable: ["人物特写", "夜景", "情绪对峙"]
+    conflicts: ["L-002"]
+    risk_tags: ["面部死黑", "轮廓过曝"]
+    model_support: unknown
+  - id: L-002
+    label: 平光
+    zh: "正面大面积柔光，无明显阴影"
+    en: "large frontal soft light, shadowless"
+    effect: "信息清晰、弱化戏剧性"
+    applicable: ["产品展示", "说明性画面"]
+    conflicts: ["L-001"]
+    risk_tags: ["画面发平"]
+    model_support: unknown
+  - id: L-003
+    label: 窗光
+    zh: "单侧窗光，光比 1:3，光斑随云量缓慢变化"
+    en: "single window light, 1:3 ratio, slow cloud modulation"
+    effect: "自然主义、时间感"
+    applicable: ["室内", "日景", "回忆"]
+    conflicts: []
+    risk_tags: ["光斑跳变"]
+    model_support: unknown
+  - id: L-004
+    label: 暖调实用光
+    zh: "3200K 实用光源（台灯/烛火）为主光，环境压暗两档"
+    en: "3200K practical light as key, ambient two stops down"
+    effect: "温馨、亲密、低照度层次"
+    applicable: ["温馨", "夜晚", "家庭"]
+    conflicts: ["L-005"]
+    risk_tags: ["整体偏橙", "暗部糊死"]
+    model_support: unknown
+  - id: L-005
+    label: 冷调阴天光
+    zh: "6500K 阴天漫射顶光，柔和无方向性"
+    en: "6500K overcast diffuse toplight"
+    effect: "疏离、清冷、客观"
+    applicable: ["悲伤", "离别", "外景"]
+    conflicts: ["L-004"]
+    risk_tags: ["肤色发青"]
+    model_support: unknown
+  - id: L-006
+    label: 色温曲线推进
+    zh: "色温随情绪曲线由 3200K 线性升到 5600K，仅在各阶段切换点跳变"
+    en: "color temperature follows emotion curve 3200K->5600K, step at stage cuts only"
+    effect: "情绪与色彩同步，杜绝中途漂移"
+    applicable: ["长视频", "情绪曲线"]
+    conflicts: []
+    risk_tags: ["渐变融化", "中途漂移"]
+    model_support: unknown

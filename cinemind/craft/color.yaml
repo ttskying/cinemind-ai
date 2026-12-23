@@ -1,0 +1,40 @@
+# 工艺库 · 色彩子域
+domain: color
+version: "0.1"
+items:
+  - id: O-001
+    label: 低饱和青橙
+    zh: "低饱和青橙分离，肤色保留，背景压青"
+    en: "low-saturation teal-orange separation, skin preserved"
+    effect: "电影感、主体突出"
+    applicable: ["夜景", "城市"]
+    conflicts: ["O-003"]
+    risk_tags: ["肤色发青", "整体过饱和"]
+    model_support: unknown
+  - id: O-002
+    label: 暖金高光
+    zh: "高光偏暖金，暗部中性，整体 5600K 白平衡"
+    en: "warm golden highlights, neutral shadows"
+    effect: "温馨、希望感"
+    applicable: ["温馨", "重逢", "天堂"]
+    conflicts: []
+    risk_tags: ["高光溢出"]
+    model_support: unknown
+  - id: O-003
+    label: 去饱和冷灰
+    zh: "整体去饱和 30%，中性灰调，无色彩倾向"
+    en: "30% desaturated neutral grey"
+    effect: "克制、告别感"
+    applicable: ["离别", "死亡"]
+    conflicts: ["O-001"]
+    risk_tags: ["画面发脏"]
+    model_support: unknown
+  - id: O-004
+    label: 胶片颗粒
+    zh: "轻微 35mm 颗粒，高光柔和滚降，无数字锐化"
+    en: "subtle 35mm grain, soft highlight rolloff"
+    effect: "质感、去塑料感"
+    applicable: ["通用"]
+    conflicts: []
+    risk_tags: ["噪点过重"]
+    model_support: unknown

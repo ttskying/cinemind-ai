@@ -1,0 +1,121 @@
+# 工艺库 · 摄影机子域
+domain: camera
+version: "0.1"
+items:
+  - id: C-001
+    label: 50mm 静态单机位
+    zh: "50mm 等效焦段，机位固定，无推拉摇移"
+    en: "50mm equivalent, locked-off camera, no movement"
+    effect: "稳定、观察式、减少生成漂移"
+    applicable: ["对话", "长镜头"]
+    conflicts: ["C-003"]
+    risk_tags: ["画面呆板"]
+    model_support: unknown
+  - id: C-002
+    label: 85mm 浅景深特写
+    zh: "85mm，f/1.8，焦点锁定眼部，背景虚化"
+    en: "85mm f/1.8, focus locked on eyes, shallow DOF"
+    effect: "微表情可读，情绪集中"
+    applicable: ["微表情", "表演", "特写"]
+    conflicts: []
+    risk_tags: ["五官漂移", "背景形变"]
+    model_support: unknown
+  - id: C-003
+    label: 稳定器缓推
+    zh: "稳定器匀速前推 0.3m/s，无抖动无加速"
+    en: "gimbal constant 0.3m/s push-in, no shake"
+    effect: "渐进压迫感、注意力收束"
+    applicable: ["揭示", "情绪推进"]
+    conflicts: ["C-001"]
+    risk_tags: ["速度突变", "推拉抖动"]
+    model_support: unknown
+  - id: C-004
+    label: 24mm 广角建立
+    zh: "24mm 广角，低机位，交代空间关系"
+    en: "24mm wide, low angle, establishing"
+    effect: "空间关系明确"
+    applicable: ["建立镜头", "场景开场"]
+    conflicts: []
+    risk_tags: ["边缘畸变"]
+    model_support: unknown
+  - id: C-005
+    label: 越肩过肩
+    zh: "越肩机位，前景人物肩部占左 1/4，焦点在对面人物"
+    en: "over-the-shoulder, foreground shoulder left quarter, focus on counterpart"
+    effect: "对话关系清晰"
+    applicable: ["对话", "双人"]
+    conflicts: []
+    risk_tags: ["人数增加"]
+    model_support: unknown
+  - id: C-006
+    label: 中景景别
+    zh: "中景，人物腰部以上入画，头顶留白 1/6"
+    en: "medium shot, waist up, headroom one sixth"
+    effect: "交代人物与空间关系，表情仍可读"
+    applicable: ["人物", "对话"]
+    conflicts: ["C-008"]
+    risk_tags: ["景别漂移"]
+    model_support: unknown
+  - id: C-007
+    label: 近景景别
+    zh: "近景，人物胸部以上入画，焦点在眼部"
+    en: "close-up, chest up, focus on eyes"
+    effect: "微表情与情绪可读"
+    applicable: ["表演", "微表情"]
+    conflicts: []
+    risk_tags: ["五官漂移"]
+    model_support: unknown
+  - id: C-008
+    label: 全景景别
+    zh: "全景，人物全身入画，脚部与地面接触清晰"
+    en: "full shot, entire body in frame, feet grounded"
+    effect: "空间与动作幅度明确"
+    applicable: ["建立镜头", "动作"]
+    conflicts: ["C-006"]
+    risk_tags: ["比例失真"]
+    model_support: unknown
+  - id: C-009
+    label: 平视角度
+    zh: "平视角度，镜头与人物眼睛等高，水平线严格水平"
+    en: "eye-level angle, horizon level"
+    effect: "客观、平等、减少透视变形"
+    applicable: ["人物", "对话"]
+    conflicts: []
+    risk_tags: ["视角突变"]
+    model_support: unknown
+  - id: C-010
+    label: 轻微俯拍
+    zh: "轻微俯拍 10°，机位高于眼线，不产生夸张变形"
+    en: "slight high angle 10 degrees, no distortion"
+    effect: "交代地面与处境，克制不压迫"
+    applicable: ["病房", "空间建立"]
+    conflicts: []
+    risk_tags: ["头部比例失真"]
+    model_support: unknown
+  - id: C-011
+    label: 固定机位运镜
+    zh: "固定机位，无推拉摇移，无手持抖动"
+    en: "locked-off camera, no dolly/pan/tilt, no handheld shake"
+    effect: "画面稳定、减少跨帧漂移"
+    applicable: ["微表情", "长视频"]
+    conflicts: ["C-003"]
+    risk_tags: ["画面呆板"]
+    model_support: unknown
+  - id: C-012
+    label: 匀速横移运镜
+    zh: "稳定器匀速横移 0.2m/s，与主体同向，无加减速"
+    en: "gimbal constant lateral track 0.2m/s, matching subject"
+    effect: "主体在画面中位置稳定，背景视差连续"
+    applicable: ["行走", "跟随"]
+    conflicts: ["C-011"]
+    risk_tags: ["速度突变", "主体滑移"]
+    model_support: unknown
+  - id: C-013
+    label: 出入镜状态锁定
+    zh: "入镜：由画面右侧匀速进入并停于三分线；出镜：保持同一朝向由左侧离开，不瞬移不闪现"
+    en: "entry: constant-speed from right to third line; exit: same heading off left, no teleport"
+    effect: "跨段动作连续，杜绝瞬移与闪现"
+    applicable: ["长视频", "跨段衔接"]
+    conflicts: []
+    risk_tags: ["出入镜瞬移", "方向反转"]
+    model_support: unknown

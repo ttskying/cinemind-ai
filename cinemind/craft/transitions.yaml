@@ -1,0 +1,49 @@
+# 工艺库 · 转场与变化子域
+domain: transitions
+version: "0.1"
+items:
+  - id: T-001
+    label: 硬切
+    zh: "阶段边界硬切，不叠加不渐变，前后帧各自完整"
+    en: "hard cut at stage boundary, no overlap, no dissolve"
+    effect: "杜绝融化/形变"
+    applicable: ["分镜衔接"]
+    conflicts: ["T-004"]
+    risk_tags: ["morph", "melt", "融化", "渐变"]
+    model_support: unknown
+  - id: T-002
+    label: 动作接动作
+    zh: "上段动作完成点与下段起始动作同方向同速度，硬切衔接"
+    en: "match cut on motion: same direction and speed across the cut"
+    effect: "跨段无卡顿"
+    applicable: ["长视频", "运动"]
+    conflicts: []
+    risk_tags: ["速度突变", "方向反转"]
+    model_support: unknown
+  - id: T-003
+    label: 首尾帧身份锚
+    zh: "下段首帧以上段末帧为参考，身份锁定语复述一次"
+    en: "next segment first frame anchored on previous last frame, identity restated"
+    effect: "跨段不换脸"
+    applicable: ["长视频", "人物"]
+    conflicts: []
+    risk_tags: ["换脸", "服装漂移"]
+    model_support: unknown
+  - id: T-004
+    label: 显式叠化
+    zh: "仅在显式声明的转场处使用 0.3s xfade，其余一律硬切"
+    en: "explicit 0.3s xfade only where declared, hard cut elsewhere"
+    effect: "转场可控、可复现"
+    applicable: ["时间跳跃"]
+    conflicts: ["T-001"]
+    risk_tags: ["滥用渐融"]
+    model_support: unknown
+  - id: T-005
+    label: 色温曝光对齐
+    zh: "接缝两侧色温差 <150K、曝光差 <1/3 档，超标先校正再合成"
+    en: "seam color temp delta <150K, exposure delta <1/3 stop"
+    effect: "消除接缝跳光"
+    applicable: ["长视频", "合成"]
+    conflicts: []
+    risk_tags: ["跳光", "闪帧"]
+    model_support: unknown

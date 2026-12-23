@@ -1,0 +1,49 @@
+# 工艺库 · 构镜子域
+domain: composition
+version: "0.1"
+items:
+  - id: K-001
+    label: 三分法
+    zh: "主体置于左/右三分线，视线方向留白"
+    en: "rule of thirds with look-space"
+    effect: "平衡且有呼吸感"
+    applicable: ["通用"]
+    conflicts: ["K-002"]
+    risk_tags: ["主体偏移"]
+    model_support: unknown
+  - id: K-002
+    label: 中心对称
+    zh: "主体居中，水平线严格水平，左右对称"
+    en: "centered symmetry, level horizon"
+    effect: "庄重、仪式感、稳定"
+    applicable: ["仪式", "对峙", "天堂光梯"]
+    conflicts: ["K-001"]
+    risk_tags: ["画面死板"]
+    model_support: unknown
+  - id: K-003
+    label: 前景框中框
+    zh: "门框/窗框作前景遮挡，主体位于框内"
+    en: "foreground frame within frame"
+    effect: "纵深与窥视感"
+    applicable: ["室内", "悬疑"]
+    conflicts: []
+    risk_tags: ["前景穿模"]
+    model_support: unknown
+  - id: K-004
+    label: 竖屏安全区
+    zh: "关键信息与面部位于竖屏中央 60% 安全区，上下各留 20%"
+    en: "key content inside vertical 60% safe area"
+    effect: "避免竖屏裁切与字幕遮挡"
+    applicable: ["竖屏", "短剧"]
+    conflicts: []
+    risk_tags: ["顶部裁头", "字幕压脸"]
+    model_support: unknown
+  - id: K-005
+    label: 视线引导线
+    zh: "用台阶/栏杆/光束形成指向主体的引导线"
+    en: "leading lines toward subject"
+    effect: "视觉路径明确"
+    applicable: ["光梯", "纵深"]
+    conflicts: []
+    risk_tags: ["线条断裂"]
+    model_support: unknown

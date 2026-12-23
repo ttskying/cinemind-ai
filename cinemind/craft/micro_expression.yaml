@@ -1,0 +1,40 @@
+# 工艺库 · 微表情子域
+domain: micro_expression
+version: "0.1"
+items:
+  - id: E-001
+    label: 嘴角幅度
+    zh: "嘴角上扬约 2mm，仅颧大肌参与，其余面部肌群保持"
+    en: "mouth corner rises ~2mm, zygomaticus only"
+    effect: "可测量、避免笑容失控"
+    applicable: ["特写", "情绪"]
+    conflicts: []
+    risk_tags: ["笑容过度", "五官形变"]
+    model_support: unknown
+  - id: E-002
+    label: 眼睑与眨眼
+    zh: "上眼睑下垂 1mm，单次眨眼，不重复不连眨"
+    en: "upper lid lowers 1mm, single blink"
+    effect: "疲惫/克制的细腻表达"
+    applicable: ["特写", "悲伤"]
+    conflicts: []
+    risk_tags: ["连眨", "闭眼融化"]
+    model_support: unknown
+  - id: E-003
+    label: 眉间紧锁
+    zh: "眉间轻微收拢，眉峰不上抬，保持 0.4s 后切换"
+    en: "slight brow furrow, no brow raise, hold 0.4s then cut"
+    effect: "明确完成方式，防止渐变"
+    applicable: ["犹豫", "对峙"]
+    conflicts: []
+    risk_tags: ["眉毛漂移"]
+    model_support: unknown
+  - id: E-004
+    label: 瞳孔与视线偏移
+    zh: "视线偏移约 5°，头部不动，仅眼球运动"
+    en: "gaze shifts 5deg, head still, eyes only"
+    effect: "微表情可控"
+    applicable: ["特写"]
+    conflicts: []
+    risk_tags: ["头部跟转", "斗鸡眼"]
+    model_support: unknown

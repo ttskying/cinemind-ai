@@ -79,6 +79,53 @@ class ChatRequest(BaseModel):
     # 这不违反哲学 #7：L1 不是 AI 自验，用户主动要求时 L2 独立审查照常执行。
     enable_l2: bool = False
     profile: dict[str, Any] | None = None
+    dialect: str = "generic-zh"             # ADR-003：提示词方言
+    spec_enabled: bool = True               # 程序自动组装 12 模块规格
+    use_spec_llm: bool = False              # 可选 LLM 语义填槽（默认关闭，兼容 1 RPM）
+
+
+class SpecRequest(BaseModel):
+    message: str = ""
+    dialect: str = "generic-zh"
+    use_spec_llm: bool = False
+
+
+class AuditSpecRequest(BaseModel):
+    spec: dict[str, Any]
+    dialect: str = "generic-zh"
+    profile: dict[str, Any] | None = None
+
+
+class StitchRequest(BaseModel):
+    message: str = ""
+    max_segment_seconds: float = 5.0
+    out_path: str = "data/output/final.mp4"
+    segment_files: dict[str, str] = Field(default_factory=dict)
+
+
+class ReferenceRequest(BaseModel):
+    kind: str                                # video / image / text / url
+    path: str | None = None
+    url: str | None = None
+    text: str | None = None
+    content_base64: str | None = None        # 真实上传（base64 落盘，无需 multipart）
+    filename: str | None = None
+    analyze: bool = False
+    new_story: str = "雨中竹林的古装女子"
+
+
+class LintRequest(BaseModel):
+    spec: dict[str, Any] | None = None         # 编辑中的规格草稿；为空则按 message 组装
+    message: str = ""
+    dialect: str = "generic-zh"
+
+
+class FeedbackRequest(BaseModel):
+    item_ids: list[str]
+    score: float
+    case_id: str
+    verdict: str = "UNKNOWN"
+    evidence: str = ""
 
 
 class ValidateRequest(BaseModel):
@@ -211,7 +258,8 @@ async def chat(project_id: str, req: ChatRequest) -> Any:
         agent = Agent(provider, project, enable_l2=req.enable_l2, progress=prog)
         delivery = await agent.run(
             req.message, task_type=req.task_type, profile=req.profile,
-            output_mode=req.output_mode,
+            output_mode=req.output_mode, dialect=req.dialect,
+            spec_enabled=req.spec_enabled, use_spec_llm=req.use_spec_llm,
         )
         payload = delivery.to_dict()
         payload["output_mode"] = req.output_mode
@@ -236,6 +284,145 @@ def get_progress(project_id: str) -> dict[str, Any]:
         return {"status": "idle", "stage": "idle", "label": "空闲",
                 "detail": "当前没有进行中的创作", "elapsed": 0}
     return snap
+
+
+# ---------------- 生成规格书 / 门禁 / 长视频 / 复刻（ADR-003） ----------------
+
+def _assemble(project: Project, message: str, dialect: str,
+              use_spec_llm: bool = False, provider: Any | None = None):
+    from compile.spec_compiler import compile_spec, load_dialect
+    from spec.orchestrator import SpecOrchestrator
+    from verify.spec_auditor import audit_spec
+    assembled = SpecOrchestrator(use_llm=use_spec_llm).fill(project, message, provider=provider)
+    spec = assembled["spec"]
+    compiled = compile_spec(spec, dialect)
+    gate = audit_spec(spec, project=project, dialect=load_dialect(dialect),
+                      prompt_length=len(compiled.prompt))
+    return spec, compiled, gate, assembled["notes"]
+
+
+@app.post("/api/projects/{project_id}/spec")
+def build_spec_api(project_id: str, req: SpecRequest) -> dict[str, Any]:
+    """一句话/剧本 → 12 模块规格 → 确定性提示词（无需 LLM 调用，可复现）。"""
+    project = _get_project(project_id)
+    try:
+        spec, compiled, gate, notes = _assemble(
+            project, req.message or project.title, req.dialect, req.use_spec_llm)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"status": gate.status.value, "spec": spec.model_dump(mode="json"),
+            "compiled_prompt": compiled.prompt if gate.deliverable else "",
+            "compile": compiled.to_dict(), "spec_audit": gate.to_dict(),
+            "notes": notes,
+            "honest": "规格与提示词由程序确定性组装；门禁未通过时不返回编译提示词"}
+
+
+@app.post("/api/projects/{project_id}/audit")
+def audit_spec_api(project_id: str, req: AuditSpecRequest) -> dict[str, Any]:
+    """对给定规格执行 Spec Gate 门禁（可注入缺陷做回归验证）。"""
+    from compile.spec_compiler import compile_spec, load_dialect
+    from spec.schema import ProductionSpec
+    from verify.spec_auditor import audit_spec
+    project = _get_project(project_id)
+    try:
+        spec = ProductionSpec.model_validate(req.spec)
+        cfg = load_dialect(req.dialect)
+        compiled = compile_spec(spec, req.dialect)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"规格/方言非法：{exc}")
+    return audit_spec(spec, project=project, dialect=cfg, profile=req.profile,
+                      prompt_length=len(compiled.prompt)).to_dict()
+
+
+@app.post("/api/projects/{project_id}/stitch")
+def stitch_api(project_id: str, req: StitchRequest) -> dict[str, Any]:
+    """长视频切分 + 衔接方案 + 可重放 ffmpeg 合成脚本。"""
+    from video import Compositor, SegmentPlanner, build_stitch_plan
+    project = _get_project(project_id)
+    spec, _, _, _ = _assemble(project, req.message or project.title, "video-generic")
+    planner = SegmentPlanner(max_segment_seconds=req.max_segment_seconds)
+    segments = planner.plan(spec)
+    stitch = build_stitch_plan(spec, segments)
+    script = Compositor(fps=spec.params.fps if spec.params else 24.0).build_script(
+        spec, segments, stitch, req.out_path, req.segment_files)
+    execution = None
+    if req.segment_files:
+        execution = Compositor().execute(script)
+    return {"segments": planner.summary(spec), "stitch_plan": stitch.to_dict(),
+            "script": script.to_dict(), "execution": execution,
+            "honest": "脚本为可重放产物；未执行合成或未通过 L3 不得宣称无卡顿"}
+
+
+@app.post("/api/projects/{project_id}/references", status_code=201)
+def reference_api(project_id: str, req: ReferenceRequest) -> dict[str, Any]:
+    """参考素材上传/登记 + 可选三层复刻分析。"""
+    from lab import ReferenceLab
+    project = _get_project(project_id)
+    lab = ReferenceLab(project)
+    result = lab.ingest(kind=req.kind, path=req.path, url=req.url, text=req.text,
+                        content_base64=req.content_base64, filename=req.filename)
+    if not result["ok"]:
+        raise HTTPException(status_code=400, detail=result["error"])
+    if req.analyze:
+        result["pipeline"] = lab.run_pipeline(result["asset"], new_story=req.new_story)
+    return result
+
+
+@app.post("/api/projects/{project_id}/lint")
+def lint_api(project_id: str, req: LintRequest) -> dict[str, Any]:
+    """编辑过程中实时运行的结构体检（零 LLM、毫秒级，前移 L1）。"""
+    from verify.lint import lint_draft, lint_spec
+    project = _get_project(project_id)
+    if req.spec is None:
+        spec, _, _, _ = _assemble(project, req.message or project.title, req.dialect)
+        return lint_spec(spec, project=project, dialect=req.dialect)
+    return lint_draft(req.spec, project=project, dialect=req.dialect)
+
+
+@app.post("/api/feedback")
+def feedback_api(req: FeedbackRequest) -> dict[str, Any]:
+    """L3 打分回流：按证据更新工艺项晋级/淘汰状态。"""
+    from craft import LIBRARY
+    return {"ok": True, "records": [
+        LIBRARY.record_feedback(cid, score=req.score, case_id=req.case_id,
+                                verdict=req.verdict, evidence=req.evidence)
+        for cid in req.item_ids if LIBRARY.get(cid)]}
+
+
+@app.post("/api/regression")
+def regression_api() -> dict[str, Any]:
+    """规格回归案例集：逐案四态报告 + 3 次编译可复现性 + 实时 lint。"""
+    from lab.regression import run_regression
+    return run_regression()
+
+
+@app.get("/api/routing")
+def routing_api() -> dict[str, Any]:
+    """外接 LLM 路由表与适配器可用性（密钥不回显）。"""
+    from routing import ModelRouter
+    return ModelRouter().inspect()
+
+
+@app.get("/api/craft")
+def craft_api() -> dict[str, Any]:
+    """工艺库、方言、模块与已晋级模式（可审计的能力清单）。"""
+    import json
+    from compile.spec_compiler import list_dialects
+    from craft import LIBRARY
+    from lab import PATTERNS_PATH
+    from spec.registry import REGISTRY
+    patterns = (json.loads(PATTERNS_PATH.read_text(encoding="utf-8"))
+                if PATTERNS_PATH.exists() else {"patterns": {}})
+    return {
+        "craft_version": "0.1", "domains": LIBRARY.domains(),
+        "item_count": len(LIBRARY.items()),
+        "items": [i.to_dict() for i in LIBRARY.items()],
+        "dialects": list_dialects(),
+        "modules": [{"key": d.key, "title": d.title, "render_order": d.render_order,
+                     "required_checks": list(d.required_checks)}
+                    for d in REGISTRY.definitions()],
+        "patterns": patterns,
+    }
 
 
 @app.post("/api/projects/{project_id}/export")

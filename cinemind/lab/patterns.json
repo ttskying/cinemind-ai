@@ -1,0 +1,179 @@
+{
+  "version": "0.1",
+  "patterns": {
+    "PAT-SKELETON": {
+      "id": "PAT-SKELETON",
+      "kind": "骨架顺序",
+      "structure": "M01 > M02 > M03 > M04 > M05 > M06 > M07 > M08 > M09 > M10 > M11 > M12",
+      "logic": "全局参数/风格/人物先锁定，再放时间轴与事件；版式由程序渲染",
+      "core_idea": "生产规格书而非画面描述，格式稳定性来自固定骨架",
+      "applicable": [
+        "所有生成模型",
+        "长视频"
+      ],
+      "counter_example": "",
+      "evidence": [
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text"
+      ],
+      "status": "INFERRED",
+      "craft_ids": [
+        "L-001",
+        "C-002",
+        "K-001",
+        "O-001",
+        "O-004",
+        "S-003",
+        "M-001",
+        "M-002",
+        "P-001",
+        "N-003"
+      ],
+      "migration": {
+        "case_id": "mig_396ede06",
+        "status": "PASS"
+      },
+      "state": "validated"
+    },
+    "PAT-LOCK": {
+      "id": "PAT-LOCK",
+      "kind": "锁定语句式",
+      "structure": "IDENTITY LOCK: {identity_lock} | IMMUTABLE: {immutable_fields}",
+      "logic": "身份锁定语逐段复述，immutable_fields 与 locked FACT 一一对应",
+      "core_idea": "把「不换脸」写成可执行的不变量，而非形容词",
+      "applicable": [
+        "人物",
+        "跨段一致性"
+      ],
+      "counter_example": "",
+      "evidence": [
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text"
+      ],
+      "status": "INFERRED",
+      "craft_ids": [],
+      "migration": {
+        "case_id": "mig_396ede06",
+        "status": "PASS"
+      },
+      "state": "validated"
+    },
+    "PAT-CHANGE": {
+      "id": "PAT-CHANGE",
+      "kind": "变化四元组句式",
+      "structure": "[change_id] 阶段 / 触发 / 载体 / 方向 / 完成方式 / 锚帧",
+      "logic": "每个变化必须写清触发、载体、方向和完成方式，completion 取受控枚举",
+      "core_idea": "杜绝「融化/渐变」，用切换代替形变",
+      "applicable": [
+        "变化",
+        "转场",
+        "长视频衔接"
+      ],
+      "counter_example": "",
+      "evidence": [
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text"
+      ],
+      "status": "INFERRED",
+      "craft_ids": [],
+      "migration": {
+        "case_id": "mig_396ede06",
+        "status": "PASS"
+      },
+      "state": "validated"
+    },
+    "PAT-NEGATIVE": {
+      "id": "PAT-NEGATIVE",
+      "kind": "负面词配对",
+      "structure": "RiskPair{risk, positive, negative} 成对产生与校验",
+      "logic": "每个物理风险先用正向动作描述，再用负面词约束一次",
+      "core_idea": "风险写两遍，正向给方向、负向给边界",
+      "applicable": [
+        "物理风险",
+        "负面提示词"
+      ],
+      "counter_example": "",
+      "evidence": [
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text"
+      ],
+      "status": "INFERRED",
+      "craft_ids": [],
+      "migration": {
+        "case_id": "mig_396ede06",
+        "status": "PASS"
+      },
+      "state": "validated"
+    },
+    "PAT-CURVE": {
+      "id": "PAT-CURVE",
+      "kind": "曲线绑定",
+      "structure": "emotion_curve / color_temp_curve / music_curve 共 curve_id 与 frame_range",
+      "logic": "三条曲线共享采样点，情绪推进与色温、音乐同步",
+      "core_idea": "杜绝多套时间坐标系，变化只在阶段切换点发生",
+      "applicable": [
+        "长视频",
+        "情绪曲线"
+      ],
+      "counter_example": "",
+      "evidence": [
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text"
+      ],
+      "status": "INFERRED",
+      "craft_ids": [],
+      "migration": {
+        "case_id": "mig_396ede06",
+        "status": "PASS"
+      },
+      "state": "validated"
+    },
+    "PAT-TIMECODE": {
+      "id": "PAT-TIMECODE",
+      "kind": "时间码与帧数等式",
+      "structure": "frames = duration * fps；stage[i].end_frame + 1 == stage[i+1].start_frame",
+      "logic": "帧号由程序计算，时间轴首尾相接，帧数不交给 LLM 决定",
+      "core_idea": "时间轴是唯一主干",
+      "applicable": [
+        "分镜",
+        "长视频"
+      ],
+      "counter_example": "",
+      "evidence": [
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text",
+        "ref_text"
+      ],
+      "status": "INFERRED",
+      "craft_ids": [],
+      "migration": {
+        "case_id": "mig_396ede06",
+        "status": "PASS"
+      },
+      "state": "validated"
+    }
+  }
+}

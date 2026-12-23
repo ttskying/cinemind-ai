@@ -1,0 +1,49 @@
+# 工艺库 · 负面词子域（与正向动作双写）
+domain: negatives
+version: "0.1"
+items:
+  - id: N-001
+    label: 身份漂移
+    zh: "负面：换脸、五官变化、发型/服装改变、多余人物"
+    en: "negative: face swap, facial drift, wardrobe change, extra person"
+    effect: "锁身份"
+    applicable: ["人物", "长视频"]
+    conflicts: []
+    risk_tags: ["身份漂移"]
+    model_support: unknown
+  - id: N-002
+    label: 肢体形变
+    zh: "负面：多指、断肢、肢体融合、穿模"
+    en: "negative: extra fingers, broken limbs, limb fusion, clipping"
+    effect: "锁物理"
+    applicable: ["动作", "特写"]
+    conflicts: []
+    risk_tags: ["肢体形变"]
+    model_support: unknown
+  - id: N-003
+    label: 不受控形变
+    zh: "负面：融化、渐变变形、面部溶解、物体互相融合"
+    en: "negative: morphing, melting, face dissolve, object blending"
+    effect: "杜绝融化"
+    applicable: ["变化", "转场"]
+    conflicts: []
+    risk_tags: ["融化", "渐变"]
+    model_support: unknown
+  - id: N-004
+    label: 帧级异常
+    zh: "负面：冻结帧、闪帧、重复帧、卡帧、抖动"
+    en: "negative: frozen frame, flicker, duplicated frames, stutter, shake"
+    effect: "无卡顿"
+    applicable: ["长视频", "合成"]
+    conflicts: []
+    risk_tags: ["卡帧", "冻结"]
+    model_support: unknown
+  - id: N-005
+    label: 文字与水印
+    zh: "负面：画面内文字、水印、字幕压脸、Logo"
+    en: "negative: on-screen text, watermark, subtitles over face, logo"
+    effect: "画面干净"
+    applicable: ["通用"]
+    conflicts: []
+    risk_tags: ["水印"]
+    model_support: unknown

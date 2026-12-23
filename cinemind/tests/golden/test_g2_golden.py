@@ -102,6 +102,10 @@ def test_case5_chase_onetake():
 
 # ---------- 真实 L2 调用冒烟（标记 real_model）----------
 @pytest.mark.real_model
+@pytest.mark.skipif(
+    not __import__("os").environ.get("CINEMIND_REAL_SMOKE"),
+    reason="真实外部模型冒烟需要 CINEMIND_REAL_SMOKE=1 显式启用（BeatAPI 免费层 1 RPM 限流）",
+)
 def test_real_l2_smoke():
     """真实调用独立审查器一次，验证新上下文返回结构化 Issues。"""
     from provider import ModelProvider

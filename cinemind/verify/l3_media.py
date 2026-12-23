@@ -79,20 +79,59 @@ class MediaVerifier:
             "note": "不得将重建设计描述为作者原始提示词",
         }
 
-    def check_seams(self, media_paths: list[str]) -> dict[str, Any]:
-        """接缝检测：重复帧 / 冻结 / 运动突变（§13.7，视觉细节需 L3+人工）。"""
-        findings = []
-        for path in media_paths:
+    def check_seams(self, media_paths: list[str], *, stitch_plan: Any | None = None,
+                    allow_intentional_freeze: bool = False) -> dict[str, Any]:
+        """接缝检测（蓝图 §四 / V-006）：从恒 PASS 改为真判。
+
+        冻结窗、运动突变、光流/色温跳变、身份一致性问题均可判 FAIL；
+        无法取得有效帧时判 UNKNOWN，绝不假装通过。
+        """
+        order = {Verdict.FAIL: 3, Verdict.UNKNOWN: 2, Verdict.RISK: 1, Verdict.PASS: 0}
+        worst = Verdict.PASS
+        findings: list[dict[str, Any]] = []
+        plan_seams = []
+        if stitch_plan is not None:
+            plan_seams = (stitch_plan.get("seams", []) if isinstance(stitch_plan, dict)
+                          else getattr(stitch_plan, "seams", []))
+
+        def weaken(current: Verdict, candidate: Verdict) -> Verdict:
+            return candidate if order[candidate] > order[current] else current
+
+        for idx, path in enumerate(media_paths):
             stats = self.inspector.motion_stats(path)
             if not stats.get("ok"):
+                worst = weaken(worst, Verdict.UNKNOWN)
                 findings.append({"media": path, "status": Verdict.UNKNOWN.value,
-                                 "error": stats.get("error")})
+                                 "error": stats.get("error", "无有效帧")})
                 continue
+            freezes = stats.get("freeze_windows", [])
+            spikes = stats.get("motion_spikes", [])
+            issues: list[str] = []
+            if freezes and not allow_intentional_freeze:
+                issues.append(f"检测到 {len(freezes)} 处冻结/重复帧窗口（卡顿）")
+            if spikes:
+                issues.append(f"检测到 {len(spikes)} 处运动突变尖峰（闪帧/跳变）")
+            seam = plan_seams[idx - 1] if idx > 0 and idx - 1 < len(plan_seams) else None
+            seam_data = seam if isinstance(seam, dict) else (
+                seam.to_dict() if hasattr(seam, "to_dict") else {})
+            if seam_data:
+                if seam_data.get("verdict") == Verdict.FAIL.value:
+                    issues.append(f"衔接方案违规：{seam_data.get('reason','')}")
+                if seam_data.get("color_temp_delta", 0) > 150:
+                    issues.append(f"接缝色温跳变 {seam_data['color_temp_delta']}K > 150K")
+            status = Verdict.FAIL if issues else Verdict.PASS
+            worst = weaken(worst, status)
             findings.append({
-                "media": path, "status": Verdict.PASS.value,
-                "freeze_windows": stats.get("freeze_windows", []),
-                "motion_spikes": stats.get("motion_spikes", []),
-                "note": "有意定格需人工确认，不自动判为失败",
+                "media": path, "status": status.value,
+                "freeze_windows": freezes, "motion_spikes": spikes,
+                "issues": issues, "seam": seam_data or None,
+                "note": "默认严格判定；有意定格需显式 allow_intentional_freeze=True 并附证据",
             })
-        return {"status": Verdict.PASS.value, "segments": findings,
-                "method": "frame_diff + 人工复核"}
+        for seam in plan_seams:
+            d = seam if isinstance(seam, dict) else (
+                seam.to_dict() if hasattr(seam, "to_dict") else {})
+            if d.get("verdict") == Verdict.FAIL.value:
+                worst = Verdict.FAIL
+        return {"status": worst.value, "segments": findings,
+                "seam_count": len(plan_seams),
+                "method": "frame_diff + stitch_plan + 证据化判定"}

@@ -1,0 +1,40 @@
+# 工艺库 · 表演子域
+domain: performance
+version: "0.1"
+items:
+  - id: P-001
+    label: 动作因果链
+    zh: "每个动作写明触发、载体、方向、完成方式，禁止无因动作"
+    en: "every action has trigger, carrier, direction, completion"
+    effect: "可观察、可判定、不靠抽象词"
+    applicable: ["通用"]
+    conflicts: []
+    risk_tags: ["动作漂移"]
+    model_support: unknown
+  - id: P-002
+    label: 呼吸优先
+    zh: "情绪转折点先有一次可见的吸气/呼气，再进入表情变化"
+    en: "visible breath precedes expression change"
+    effect: "表演有生理真实感"
+    applicable: ["情绪转折", "特写"]
+    conflicts: []
+    risk_tags: ["胸腔形变"]
+    model_support: unknown
+  - id: P-003
+    label: 视线目标锁定
+    zh: "视线目标明确到具体对象，跨阶段不突变，变化需事件触发"
+    en: "gaze target explicit, no jump without trigger"
+    effect: "跨段连续性"
+    applicable: ["长视频", "对话"]
+    conflicts: []
+    risk_tags: ["视线突变"]
+    model_support: unknown
+  - id: P-004
+    label: 台词口型
+    zh: "台词逐句标注时间码与说话人，口型仅在说话阶段出现"
+    en: "lines with timecode and speaker, lip-sync only in speaking stage"
+    effect: "音画对齐"
+    applicable: ["台词"]
+    conflicts: []
+    risk_tags: ["无声张嘴", "口型错位"]
+    model_support: unknown

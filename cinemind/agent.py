@@ -132,6 +132,11 @@ class Delivery:
     report: dict[str, Any] | None = None       # M2：四态交付报告（§15.1）
     l2_review: dict[str, Any] | None = None    # M2：独立审查结果
     output_mode: str = "execution"             # M1.8：execution / director / concise
+    spec: dict[str, Any] | None = None         # ADR-003：12 模块生成规格书
+    compiled_prompt: str = ""                  # 确定性渲染产物（可直接投喂生成模型）
+    compile: dict[str, Any] | None = None      # 编译结果（digest / 版本 / 方言）
+    spec_audit: dict[str, Any] | None = None   # Spec Gate 规格门禁结论
+    rules_injection: dict[str, Any] | None = None  # 范式库已验证规则注入记录
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -144,6 +149,11 @@ class Delivery:
             "report": self.report,
             "l2_review": self.l2_review,
             "output_mode": self.output_mode,
+            "spec": self.spec,
+            "compiled_prompt": self.compiled_prompt,
+            "compile": self.compile,
+            "spec_audit": self.spec_audit,
+            "rules_injection": self.rules_injection,
         }
 
 
@@ -183,6 +193,9 @@ class Agent:
         candidate: Candidate | None = None,
         profile: dict | None = None,
         output_mode: str = "execution",
+        spec_enabled: bool = True,          # ADR-003：程序自动组装 12 模块规格
+        dialect: str = "generic-zh",
+        use_spec_llm: bool = False,         # 可选 LLM 语义填槽（默认关闭，兼容 1 RPM）
     ) -> Delivery:
         if output_mode not in OUTPUT_MODE_GUIDES:
             raise ValueError(f"未知输出模式：{output_mode}（可选：{', '.join(OUTPUT_MODE_GUIDES)}）")
@@ -193,6 +206,9 @@ class Agent:
             self.project, user_input, task_type=task_type,
             constitution=self.constitution, experiences=matched_experiences,
         )
+        # 范式库规则注入：仅注入已验证 Pattern 与已晋级工艺项，可追溯、幂等
+        from lab.rule_injector import inject_into_messages
+        rules_injection = inject_into_messages(messages)
         tools = self.registry.openai_tools()
         steps = 0
         llm_calls = 0
@@ -220,6 +236,39 @@ class Agent:
                 "5. 除最终 JSON 外不要输出其他内容。"
             ),
         })
+
+        # ADR-003：程序确定性组装 12 模块生成规格书并渲染为提示词。
+        # 版式、时间码、锁定语、负面词位置、帧数不由 LLM 决定，消除"每次都不一样"。
+        spec = None
+        compiled = None
+        spec_notes: list[str] = []
+        audit_result = None
+        if spec_enabled:
+            self._progress_update("context", detail="自动组装 12 模块生成规格书")
+            from compile.spec_compiler import compile_spec, load_dialect
+            from spec.orchestrator import SpecOrchestrator
+            from verify.spec_auditor import audit_spec
+            assembled = SpecOrchestrator(use_llm=use_spec_llm).fill(
+                self.project, user_input, provider=self.provider if use_spec_llm else None)
+            spec = assembled["spec"]
+            spec_notes = assembled["notes"]
+            compiled = compile_spec(spec, dialect)
+            # Spec Gate：规格门禁未通过不得进入生成（蓝图 §六）
+            dialect_cfg = load_dialect(dialect)
+            audit_result = audit_spec(
+                spec, project=self.project, dialect=dialect_cfg,
+                profile=profile, prompt_length=len(compiled.prompt))
+            spec_notes.append(f"Spec Gate：{audit_result.status.value} "
+                              f"({audit_result.counts['PASS']} PASS / {audit_result.counts['FAIL']} FAIL)")
+            messages.append({
+                "role": "user",
+                "content": (
+                    "=== 生成规格书（程序确定性渲染，格式不可改）===\n"
+                    + compiled.prompt
+                    + "\n你的 text 必须与上述规格一致：不得改写时间码、帧数、锁定语、"
+                      "模块顺序与负面词；只补充语义说明，不要复制规格全文。"
+                ),
+            })
 
         while steps < self.max_steps and llm_calls < self.llm_budget:
             self._progress_update("llm", steps=steps, llm_calls=llm_calls + 1,
@@ -290,6 +339,8 @@ class Agent:
                             cand = Candidate(id="agent_candidate", text=resp.text)
                 else:
                     cand = Candidate(id="agent_candidate", text=resp.text)
+            if spec is not None and candidate is None:
+                cand.spec = spec.model_dump(mode="json")
             report: ValidationReport = validate(self.project, cand, profile=profile)
 
             if report.has_fail:
@@ -333,6 +384,10 @@ class Agent:
             )
             for c in report.checks:
                 delivery.add(c.check, c.status, c.detail, "L1")
+            if audit_result is not None:
+                for c in audit_result.checks:
+                    delivery.add(f"SPEC-{c.check}", c.status,
+                                 f"[{c.module}] {c.detail}", "Spec Gate")
             if l2_dict and l2_dict.get("issues"):
                 for issue in l2_dict["issues"]:
                     delivery.add(f"L2-{issue.get('dim')}", Verdict(issue.get("severity", "RISK")),
@@ -348,6 +403,14 @@ class Agent:
                     final_status = Verdict.UNKNOWN
                 elif l2_s == Verdict.RISK.value and final_status is Verdict.PASS:
                     final_status = Verdict.RISK
+            # 规格门禁为最弱结论合并；FAIL 时阻断编译提示词进入生成
+            if audit_result is not None:
+                if audit_result.status is Verdict.FAIL:
+                    final_status = Verdict.FAIL
+                elif audit_result.status is Verdict.UNKNOWN and final_status is Verdict.PASS:
+                    final_status = Verdict.UNKNOWN
+                elif audit_result.status is Verdict.RISK and final_status is Verdict.PASS:
+                    final_status = Verdict.RISK
 
             return Delivery(
                 status=final_status,
@@ -358,9 +421,16 @@ class Agent:
                 l2_review=l2_dict,
                 report=delivery.to_dict(),
                 output_mode=output_mode,
+                spec=spec.model_dump(mode="json") if spec is not None else None,
+                compiled_prompt=(compiled.prompt if compiled is not None
+                                 and (audit_result is None or audit_result.deliverable) else ""),
+                compile=compiled.to_dict() if compiled is not None else None,
+                spec_audit=audit_result.to_dict() if audit_result is not None else None,
+                rules_injection=rules_injection,
                 honest_note=(
                     "本报告为方案级校验通过；无实际生成媒体，"
                     "不得宣称成片效果/无卡顿已验证（L3 未执行）。"
+                    + ("；规格组装：" + "、".join(spec_notes) if spec_notes else "")
                 ),
             )
 

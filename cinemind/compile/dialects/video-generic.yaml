@@ -1,0 +1,22 @@
+# 提示词方言 · 通用视频模型（帧号时间码，衔接优先）
+id: video-generic
+version: "1.0"
+language: zh
+timecode_format: frame
+negative_position: end
+max_length: 8000
+capabilities_required: []
+sections:
+  M01: "【M01 生成参数】"
+  M02: "【M02 风格与世界锁定】"
+  M03: "【M03 人物与身份锁定】"
+  M04: "【M04 美术与画面】"
+  M05: "【M05 摄影规格与构图】"
+  M06: "【M06 灯光规格】"
+  M07: "【M07 时间轴主干】"
+  M08: "【M08 表演与微表情台词】"
+  M09: "【M09 变化与转场】"
+  M10: "【M10 声音与音乐】"
+  M11: "【M11 负面约束双写】"
+  M12: "【M12 验收与证据】"
+lock_template: "身份锁定：{identity_lock}；全程不变：{immutable_fields}（逐段复述）"

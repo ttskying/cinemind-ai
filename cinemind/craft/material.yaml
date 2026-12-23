@@ -1,0 +1,31 @@
+# 工艺库 · 材质与美术子域
+domain: material
+version: "0.1"
+items:
+  - id: M-001
+    label: 材质真实
+    zh: "布料/皮肤/金属按各自反射特性呈现，不互相借用质感"
+    en: "physically distinct fabric, skin, metal reflectance"
+    effect: "去塑料感、提升逼真度"
+    applicable: ["通用"]
+    conflicts: []
+    risk_tags: ["塑料感", "材质串味"]
+    model_support: unknown
+  - id: M-002
+    label: 皮肤细节
+    zh: "保留毛孔与细纹，禁止过度磨皮与蜡像质感"
+    en: "keep pores and fine lines, no wax skin"
+    effect: "真人感"
+    applicable: ["人物", "特写"]
+    conflicts: []
+    risk_tags: ["蜡像", "磨皮"]
+    model_support: unknown
+  - id: M-003
+    label: 场景陈设固定
+    zh: "陈设物位置、数量、颜色跨阶段不变，变化须由事件触发"
+    en: "set dressing fixed across stages, changes only event-driven"
+    effect: "世界只继承与增量变化"
+    applicable: ["长视频", "室内"]
+    conflicts: []
+    risk_tags: ["陈设漂移"]
+    model_support: unknown

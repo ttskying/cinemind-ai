@@ -1,0 +1,37 @@
+# 岗位配置：8 个专业视角，绑定模块与工艺子域
+# mode=single_pass 为默认（绕开免费层 1 RPM）；role_parallel 为可配置分工模式
+version: "0.1"
+mode: single_pass
+roles:
+  - id: director
+    title: 导演
+    modules: [M02, M07, M12]
+    craft_domains: [color, transitions]
+  - id: screenwriter
+    title: 编剧/剧本
+    modules: [M02, M07]
+    craft_domains: [performance]
+  - id: cinematographer
+    title: 摄像/摄影
+    modules: [M05, M06]
+    craft_domains: [camera, lens, lighting]
+  - id: production_designer
+    title: 美术
+    modules: [M04]
+    craft_domains: [material, composition]
+  - id: performance_coach
+    title: 表演指导
+    modules: [M08]
+    craft_domains: [performance, micro_expression]
+  - id: editor
+    title: 剪辑/分镜衔接
+    modules: [M07, M09]
+    craft_domains: [transitions]
+  - id: sound_designer
+    title: 声音设计
+    modules: [M10]
+    craft_domains: [audio]
+  - id: prompt_engineer
+    title: 提示词工程/负面约束
+    modules: [M01, M11]
+    craft_domains: [negatives]

@@ -1,0 +1,280 @@
+"""Spec Gate 规格审核门禁：按生产规格书规则逐项判定，输出四态与证据。
+
+依据：蓝图 §六、§七 P1（注入缺陷必须 FAIL 且指出具体模块）。
+纪律：与 L1/L2/L3 并列，不合并成百分制；未通过不得进入生成。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from craft import LIBRARY, detect_abstract_terms
+from core.truth_state import Project, Verdict
+from spec.registry import REGISTRY, missing_required_fields
+from spec.schema import ALLOWED_COMPLETIONS, FORBIDDEN_COMPLETIONS, ProductionSpec
+
+
+def _semantic_texts(spec: ProductionSpec) -> list[str]:
+    """收集自由语义槽位文本用于抽象词检测（结构化枚举与程序字段不参与）。"""
+    out: list[str] = []
+    for obj in (spec.style, spec.art, spec.camera, spec.lighting):
+        if obj is None:
+            continue
+        for v in obj.model_dump(mode="json").values():
+            if isinstance(v, str) and v:
+                out.append(v)
+    if spec.performance:
+        for p in spec.performance.performances:
+            out.extend(str(v) for v in [
+                p.trigger, p.expression, p.micro_expression, p.gaze, p.gesture, p.line,
+            ] if v)
+    return out
+
+
+@dataclass
+class SpecCheck:
+    check: str
+    status: Verdict
+    detail: str = ""
+    evidence: str = ""
+    module: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"check": self.check, "status": self.status.value,
+                "detail": self.detail, "evidence": self.evidence, "module": self.module}
+
+
+@dataclass
+class SpecAuditReport:
+    status: Verdict = Verdict.PASS
+    checks: list[SpecCheck] = field(default_factory=list)
+    spec_version: str = ""
+    craft_version: str = ""
+    dialect_version: str = ""
+
+    @property
+    def counts(self) -> dict[str, int]:
+        out = {s.value: 0 for s in Verdict}
+        for c in self.checks:
+            out[c.status.value] += 1
+        return out
+
+    @property
+    def deliverable(self) -> bool:
+        return not any(c.status is Verdict.FAIL for c in self.checks)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status.value,
+            "checks": [c.to_dict() for c in self.checks],
+            "counts": self.counts, "deliverable": self.deliverable,
+            "spec_version": self.spec_version, "craft_version": self.craft_version,
+            "dialect_version": self.dialect_version,
+        }
+
+
+class SpecAuditor:
+    """规格门禁；规则名与 ModuleRegistry.required_checks() 对齐。"""
+
+    def __init__(self, dialect: dict[str, Any] | None = None,
+                 profile: dict[str, Any] | None = None,
+                 prompt_length: int | None = None):
+        self.dialect = dialect or {}
+        self.profile = profile
+        self.prompt_length = prompt_length
+
+    def _add(self, checks: list[SpecCheck], name: str, ok: bool | None,
+             detail: str, evidence: str = "", module: str = "",
+             *, fail_on_false: bool = True) -> None:
+        if ok is None:
+            status = Verdict.UNKNOWN
+        elif ok:
+            status = Verdict.PASS
+        else:
+            status = Verdict.FAIL if fail_on_false else Verdict.RISK
+        checks.append(SpecCheck(check=name, status=status, detail=detail,
+                                evidence=evidence, module=module))
+
+    def audit(self, spec: ProductionSpec, project: Project | None = None) -> SpecAuditReport:
+        checks: list[SpecCheck] = []
+
+        # 0. 模块齐全率（蓝图 P0：100%）
+        presence = REGISTRY.module_presence(spec)
+        missing = [k for k, v in presence.items() if not v]
+        self._add(checks, "module_completeness", not missing,
+                  f"12 模块齐全 {sum(presence.values())}/{len(presence)}"
+                  + (f"；缺失：{','.join(missing)}" if missing else ""),
+                  f"spec_version={spec.spec_version}", module=",".join(missing))
+
+        p = spec.params
+        frames = p.frames if p else 0
+
+        # 1. 帧数等式 + declared_frames 一致性 + 时间轴覆盖范围
+        problems: list[str] = []
+        if p is None:
+            problems.append("M01 缺失")
+        else:
+            if p.frames != int(round(p.duration * p.fps)):
+                problems.append("frames 计算不一致")
+            if p.declared_frames is not None and p.declared_frames != p.frames:
+                problems.append(f"LLM 自填帧数 {p.declared_frames} != 程序计算 {p.frames}")
+            if spec.timeline and spec.timeline.stages:
+                last = max(st.end_frame for st in spec.timeline.stages)
+                if last != p.frames - 1:
+                    problems.append(f"时间轴末帧 {last} != frames-1 {p.frames-1}")
+        self._add(checks, "frame_equation", not problems,
+                  "；".join(problems) or f"frames={frames}=duration*fps，时间轴覆盖一致",
+                  f"duration={p.duration if p else None}, fps={p.fps if p else None}", "M01,M07")
+
+        # 2. 模型能力兼容（unknown 一律不支持）
+        required = self.dialect.get("capabilities_required", [])
+        caps = (self.profile or {}).get("capabilities", {})
+        bad = [c for c in required if caps.get(c) is not True]
+        self._add(checks, "params_capable", (None if (required and not self.profile) else not bad),
+                  ("能力档案未提供，无法判定：" + ",".join(required)) if required and not self.profile
+                  else ("不支持/未确认能力：" + ",".join(bad) if bad else "方言所需能力均被模型档案确认"),
+                  f"dialect={self.dialect.get('id','')}", "M01")
+
+        # 3. 提示词长度上限
+        max_len = self.dialect.get("max_length")
+        if self.prompt_length is None or max_len is None:
+            self._add(checks, "prompt_length", None, "未提供编译产物长度或方言上限", "", "M01")
+        else:
+            self._add(checks, "prompt_length", self.prompt_length <= max_len,
+                      f"长度 {self.prompt_length} / 上限 {max_len}",
+                      f"dialect={self.dialect.get('id','')}", "M01")
+
+        # 4. 风格锁定语
+        sl = spec.style.style_lock_phrase if spec.style else ""
+        self._add(checks, "style_lock", bool(sl.strip()),
+                  "风格锁定语存在" if sl.strip() else "缺少风格锁定语（风格会逐段漂移）",
+                  sl, "M02")
+
+        # 5. 身份锁定与 locked FACT 一致
+        ids = spec.characters.characters if spec.characters else []
+        lock_issues = [c.char_id for c in ids if not c.identity_lock.strip()]
+        if project:
+            locked = [f for f in project.facts if f.is_authoritative()]
+            text = " ".join(c.identity_lock for c in ids)
+            for f in locked:
+                if str(f.value) not in text and any(k in f.subject for k in
+                                                    ("人物", "角色", "主角", "女孩", "父亲", "服装")):
+                    lock_issues.append(f"locked FACT 未进入身份锁定：{f.subject}={f.value}")
+        self._add(checks, "identity_lock", bool(ids) and not lock_issues,
+                  "；".join(lock_issues) or f"{len(ids)} 个人物均有身份锁定",
+                  ",".join(c.identity_lock for c in ids), "M03")
+
+        # 6. 三条曲线绑定
+        cids = spec.curve_ids()
+        curves = [spec.lighting.color_temp_curve if spec.lighting else None,
+                  spec.performance.emotion_curve if spec.performance else None,
+                  spec.audio.music_curve if spec.audio else None]
+        ranges = [c.frame_range for c in curves if c is not None]
+        unique_ids = {v for v in cids.values() if v}
+        curve_ok = (len(curves) == 3 and all(c is not None for c in curves)
+                    and len(unique_ids) == 1 and len(set(ranges)) == 1)
+        self._add(checks, "curve_binding", curve_ok,
+                  f"curve_ids={cids}, frame_ranges={ranges}", "M06,M08,M10 共享 curve_id", "M06,M08,M10")
+
+        # 7. 时间轴首尾相接
+        stages = sorted(spec.timeline.stages, key=lambda s: s.start_frame) if spec.timeline else []
+        tc_issues: list[str] = []
+        if not stages:
+            tc_issues.append("时间轴无阶段")
+        else:
+            if stages[0].start_frame != 0:
+                tc_issues.append(f"首帧 {stages[0].start_frame} != 0")
+            for a, b in zip(stages, stages[1:]):
+                if a.end_frame + 1 != b.start_frame:
+                    tc_issues.append(f"{a.shot_id}.end={a.end_frame} 与 {b.shot_id}.start={b.start_frame} 不连续")
+        self._add(checks, "timeline_contiguous", not tc_issues,
+                  "；".join(tc_issues) or f"{len(stages)} 个阶段首尾相接",
+                  ",".join(f"{s.shot_id}:{s.start_frame}-{s.end_frame}" for s in stages), "M07")
+
+        # 8. 变化四元组
+        changes = spec.transitions.changes if spec.transitions else []
+        quad = [c.change_id for c in changes
+                if not all([c.trigger, c.carrier, c.direction, c.completion])]
+        self._add(checks, "change_quadruple", bool(changes) and not quad,
+                  f"四元组缺失：{','.join(quad)}" if quad else f"{len(changes)} 条变化四元组完整",
+                  "trigger/carrier/direction/completion", "M09")
+
+        # 9. 完成方式受控（禁止融化/渐变）
+        bad_comp = [f"{c.change_id}:{c.completion}" for c in changes
+                    if c.completion not in ALLOWED_COMPLETIONS
+                    or any(w in c.completion for w in FORBIDDEN_COMPLETIONS)]
+        self._add(checks, "completion_allowed", not bad_comp,
+                  f"不受控完成方式：{','.join(bad_comp)}" if bad_comp else "全部为受控切换方式",
+                  "allowed=" + ",".join(sorted(ALLOWED_COMPLETIONS)), "M09")
+
+        # 10. 风险双写配对率
+        pairs = spec.negatives.pairs if spec.negatives else []
+        incomplete = [r.risk_id for r in pairs if not r.positive.strip() or not r.negative.strip()]
+        expected = {i.id for i in LIBRARY.items("negatives")}
+        covered = {r.risk_id for r in pairs}
+        gaps = sorted(expected - covered)
+        issues = []
+        if incomplete:
+            issues.append(f"双写不完整：{','.join(incomplete)}")
+        if gaps:
+            issues.append(f"负面工艺项未覆盖：{','.join(gaps)}")
+        if not pairs:
+            issues.append("无负面词配对")
+        self._add(checks, "risk_double_write", not issues,
+                  "；".join(issues) or f"{len(pairs)} 条风险双写配对率 100%",
+                  f"positives+negatives={len(pairs)*2}", "M11")
+
+        # 10b. 字段级必填约束（景别/角度/焦段/运镜/构图/光/色温/微表情/出入镜状态）
+        missing = missing_required_fields(spec)
+        self._add(checks, "field_completeness", not missing,
+                  "字段级必填结构齐全" if not missing
+                  else "必填字段缺失：" + ",".join(missing),
+                  f"required_fields={len(REGISTRY.required_checks())}",
+                  ",".join(sorted({m.split('.')[0] for m in missing})) or "M05,M06,M08")
+
+        # 10c. 抽象词检测（抽象词必须被具体工艺项承接）
+        craft_ids = spec.modules.get("craft_ids", []) if spec.modules else []
+        abstract = detect_abstract_terms(_semantic_texts(spec), craft_ids=list(craft_ids))
+        self._add(checks, "abstract_word_detection", abstract["status"] == "PASS",
+                  abstract["detail"], f"hits={abstract['hits']}", "M02,M04,M05,M06,M08")
+
+        # 11. 工艺项冲突消解（若规格携带 craft_ids）
+        if craft_ids:
+            res = LIBRARY.resolve(list(craft_ids))
+            self._add(checks, "craft_conflicts", not res["conflicts_remaining"],
+                      f"冲突剔除 {len(res['conflicts_remaining'])} 项" if res["conflicts_remaining"]
+                      else f"{len(res['kept'])} 项工艺无冲突",
+                      f"craft_version={spec.craft_version}", "M04,M05,M06")
+        else:
+            self._add(checks, "craft_conflicts", None,
+                      "规格未携带 craft_ids，跳过冲突判定", "", "M04,M05,M06")
+
+        # 12. 注册模块门禁约定
+        extra = [d.key for d in REGISTRY.definitions() if d.field is None]
+        bad_reg = [k for k in extra if not REGISTRY.get(k).required_checks
+                   or REGISTRY.get(k).render_order <= 0]
+        self._add(checks, "module_registration", not bad_reg,
+                  f"扩展模块缺门禁约定：{','.join(bad_reg)}" if bad_reg
+                  else f"固定 12 模块 + {len(extra)} 扩展模块注册合规",
+                  f"required_checks={len(REGISTRY.required_checks())}", "M12")
+
+        status = Verdict.PASS
+        if any(c.status is Verdict.FAIL for c in checks):
+            status = Verdict.FAIL
+        elif any(c.status is Verdict.UNKNOWN for c in checks):
+            status = Verdict.UNKNOWN
+        elif any(c.status is Verdict.RISK for c in checks):
+            status = Verdict.RISK
+        return SpecAuditReport(status=status, checks=checks,
+                               spec_version=spec.spec_version,
+                               craft_version=spec.craft_version,
+                               dialect_version=str(self.dialect.get("version", "")))
+
+
+def audit_spec(spec: ProductionSpec, *, project: Project | None = None,
+               dialect: dict[str, Any] | None = None,
+               profile: dict[str, Any] | None = None,
+               prompt_length: int | None = None) -> SpecAuditReport:
+    return SpecAuditor(dialect=dialect, profile=profile,
+                       prompt_length=prompt_length).audit(spec, project)

@@ -56,6 +56,15 @@ class Candidate(BaseModel):
     role_refs: dict[str, list[str]] = Field(default_factory=dict)  # 角色 -> 引用的资产 id 列表
     params: dict[str, Any] = Field(default_factory=dict)           # 使用的模型参数
     modification_targets: list[str] = Field(default_factory=list)  # 本次授权修改的目标
+    # 蓝图 §九：候选从"自由文本"升级为"自由文本 + 可选规格"，向后兼容旧测试。
+    spec: dict[str, Any] | None = None                            # ProductionSpec 序列化
+
+    def spec_object(self):
+        """惰性解析规格，避免 core 层依赖 spec 层（无规格时返回 None）。"""
+        if not self.spec:
+            return None
+        from spec.schema import ProductionSpec
+        return ProductionSpec.model_validate(self.spec)
 
 
 # ---------------- 结果 ----------------
