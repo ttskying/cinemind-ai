@@ -107,6 +107,8 @@ class ModuleRegistry:
 # 字段级必填约束（用户诊断："景别/角度/焦段/运镜/构图/光/色温/微表情/出入镜状态都是必填结构"）
 # 每一项 = (模块, 规格字段路径, 中文名)。缺失即 Spec Gate FAIL，不允许留给 LLM 自由发挥。
 REQUIRED_FIELDS: tuple[tuple[str, str, str], ...] = (
+    ("M03", "characters[].behavior_baseline", "角色行为基线"),
+    ("M03", "characters[].speech_rhythm", "角色说话节奏"),
     ("M05", "camera.shot_size", "景别"),
     ("M05", "camera.angle", "角度"),
     ("M05", "camera.focal", "焦段"),
@@ -115,6 +117,7 @@ REQUIRED_FIELDS: tuple[tuple[str, str, str], ...] = (
     ("M06", "lighting.source", "光源"),
     ("M06", "lighting.direction", "光位"),
     ("M06", "lighting.color_temp_curve.points", "色温曲线采样点"),
+    ("M08", "performance[].character_id", "表演角色绑定"),
     ("M08", "performance[].micro_expression", "微表情"),
     ("M08", "performance[].entry_state", "入镜状态"),
     ("M08", "performance[].exit_state", "出镜状态"),
@@ -125,9 +128,10 @@ def missing_required_fields(spec: ProductionSpec) -> list[str]:
     """逐项检查字段级必填结构；返回「模块.字段(中文名)」列表。"""
     missing: list[str] = []
     for module, path, label in REQUIRED_FIELDS:
-        if path.startswith("performance[]"):
-            attr = path.split(".")[-1]
-            rows = spec.performance.performances if spec.performance else []
+        if path.startswith(("performance[]", "characters[]")):
+            collection, attr = path.split("[")[0], path.split(".")[-1]
+            rows = (spec.performance.performances if collection == "performance"
+                    else (spec.characters.characters if spec.characters else []))
             if not rows or any(not str(getattr(r, attr, "")).strip() for r in rows):
                 missing.append(f"{module}.{path}({label})")
             continue

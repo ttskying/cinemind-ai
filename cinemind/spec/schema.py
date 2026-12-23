@@ -115,7 +115,7 @@ class StyleBible(BaseModel):
 
 
 class Character(BaseModel):
-    """M03 人物与身份锁定。"""
+    """M03 人物与身份锁定 + 差异轴（身份锁防换脸，差异轴防脸谱化）。"""
 
     char_id: str
     face: str = ""
@@ -125,6 +125,14 @@ class Character(BaseModel):
     ref_anchor: str = ""
     identity_lock: str = ""
     immutable_fields: list[str] = Field(default_factory=list)
+    # 六条可观察行为差异轴：均须落成动作/节奏/视线/触发条件，禁止抽象形容词
+    temperament: str = ""         # 气质基调（起势顺序与幅度）
+    behavior_baseline: str = ""   # 行为基线（呼吸/重心/手部）
+    speech_rhythm: str = ""       # 说话节奏（句长/停顿/尾音）
+    habit_gesture: str = ""       # 习惯动作（频次上限）
+    emotion_trigger: str = ""     # 情绪触发点（明确条件）
+    relation_stance: str = ""     # 关系位势（高度/角度/轮次）
+    trait_ids: list[str] = Field(default_factory=list)  # 命中的工艺项 ID，供门禁追溯
 
 
 class CharacterBible(BaseModel):
@@ -174,9 +182,10 @@ class Timeline(BaseModel):
 
 
 class Performance(BaseModel):
-    """M08 单阶段表演/微表情/台词。"""
+    """M08 单阶段表演/微表情/台词（绑定到具体角色，避免全员共用表情）。"""
 
     stage_id: str
+    character_id: str = ""
     trigger: str = ""
     expression: str = ""
     micro_expression: str = ""
@@ -186,6 +195,7 @@ class Performance(BaseModel):
     lip_sync: str = ""
     entry_state: str = ""   # 入镜状态：位置/朝向/姿态，跨段连续
     exit_state: str = ""    # 出镜状态：位置/朝向/姿态，作为下段起点
+    expression_ids: list[str] = Field(default_factory=list)  # 表演/微表情工艺项追溯
 
 
 class PerformanceSpec(BaseModel):

@@ -233,7 +233,71 @@ class SpecAuditor:
                   f"required_fields={len(REGISTRY.required_checks())}",
                   ",".join(sorted({m.split('.')[0] for m in missing})) or "M05,M06,M08")
 
-        # 10c. 抽象词检测（抽象词必须被具体工艺项承接）
+        # 10c. 角色差异轴（身份锁防换脸，差异轴防脸谱化）
+        from spec.orchestrator import TRAIT_AXES
+        axes = [a for a, _ in TRAIT_AXES]
+        ids = spec.characters.characters if spec.characters else []
+        diff_issues: list[str] = []
+        abstract_labels = ("温柔", "开朗", "霸气", "高冷", "内向", "外向", "善良", "活泼", "冷酷", "甜美")
+        observable = ("视线", "目光", "手", "肩", "呼吸", "停顿", "朝向", "嘴", "眉", "眼睑",
+                      "步", "重心", "声", "喉", "下颌", "额", "转", "抬", "收", "落", "mm", "°", "s")
+        for c in ids:
+            empty = [a for a in axes if not str(getattr(c, a, "")).strip()]
+            if empty:
+                diff_issues.append(f"{c.char_id} 缺差异轴：{','.join(empty)}")
+            for a in axes:
+                val = str(getattr(c, a, ""))
+                if val and any(w in val for w in abstract_labels) and not any(o in val for o in observable):
+                    diff_issues.append(f"{c.char_id}.{a} 为抽象脸谱词且无可观察行为")
+        if len(ids) >= 2:
+            for i in range(len(ids)):
+                for j in range(i + 1, len(ids)):
+                    a, b = ids[i], ids[j]
+                    va = [str(getattr(a, k, "")) for k in axes]
+                    vb = [str(getattr(b, k, "")) for k in axes]
+                    same = sum(1 for x, y in zip(va, vb) if x and x == y)
+                    if same >= len(axes) - 1:
+                        diff_issues.append(f"{a.char_id} 与 {b.char_id} 差异轴重合 {same}/{len(axes)}")
+        rows_all = spec.performance.performances if spec.performance else []
+        if ids and rows_all:
+            for c in ids:
+                if not any(p.character_id == c.char_id for p in rows_all):
+                    diff_issues.append(f"{c.char_id} 无绑定表演记录")
+        self._add(checks, "character_differentiation", not diff_issues,
+                  "；".join(diff_issues) or f"{len(ids)} 个人物六轴差异齐全且无脸谱化",
+                  f"axes={len(axes)},traits={sum(len(c.trait_ids) for c in ids)}", "M03")
+
+        # 10d. 表演指纹多样性（跨阶段/跨角色不得复用同一表情占位）
+        perf_issues: list[str] = []
+        placeholders = ("与阶段情绪一致", "表情自然", "面带微笑", "正常表情", "略显悲伤")
+        for p in rows_all:
+            for field_name in ("expression", "micro_expression"):
+                val = str(getattr(p, field_name, ""))
+                if any(ph in val for ph in placeholders):
+                    perf_issues.append(f"{p.stage_id}.{field_name} 为抽象占位句")
+        if ids and any(p.character_id for p in rows_all):
+            unknown = sorted({p.character_id for p in rows_all
+                              if p.character_id not in {c.char_id for c in ids}})
+            if unknown:
+                perf_issues.append(f"表演绑定未知角色：{','.join(unknown)}")
+        by_stage: dict[str, list[str]] = {}
+        for p in rows_all:
+            if p.micro_expression:
+                by_stage.setdefault(p.stage_id, []).append(p.micro_expression)
+        for sid, vals in by_stage.items():
+            if len(vals) >= 2 and len(set(vals)) < len(vals):
+                perf_issues.append(f"{sid} 同阶段多角色共用同一微表情")
+        u_micro = len({p.micro_expression for p in rows_all if p.micro_expression})
+        u_expr = len({p.expression for p in rows_all if p.expression})
+        if len(rows_all) >= 2 and u_micro < min(2, len(rows_all)):
+            perf_issues.append(f"微表情去重不足：{u_micro}/{len(rows_all)}")
+        if len(rows_all) >= 3 and u_expr < min(3, len(rows_all)):
+            perf_issues.append(f"表情去重不足：{u_expr}/{len(rows_all)}")
+        self._add(checks, "performance_variety", not perf_issues,
+                  "；".join(perf_issues) or f"表演指纹多样：表情 {u_expr} 种 / 微表情 {u_micro} 种",
+                  f"rows={len(rows_all)},unique_micro={u_micro},unique_expr={u_expr}", "M08")
+
+        # 10e. 抽象词检测（抽象词必须被具体工艺项承接）
         craft_ids = spec.modules.get("craft_ids", []) if spec.modules else []
         abstract = detect_abstract_terms(_semantic_texts(spec), craft_ids=list(craft_ids))
         self._add(checks, "abstract_word_detection", abstract["status"] == "PASS",

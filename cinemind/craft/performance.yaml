@@ -38,3 +38,47 @@ items:
     conflicts: []
     risk_tags: ["无声张嘴", "口型错位"]
     model_support: unknown
+  - id: P-005
+    axis: expression
+    emotion: 悲伤
+    label: 克制哀伤
+    zh: "目光停留在对方衣领或手背，不主动抬眼，嘴角平而不下撇，一次吞咽后视线才回位"
+    en: "gaze rests on collar or hand, no eye lift, mouth level, one swallow before gaze returns"
+    effect: "可观察的哀伤，避免哭脸模板"
+    applicable: ["悲伤", "克制"]
+    conflicts: []
+    risk_tags: ["表情过度"]
+    model_support: unknown
+  - id: P-006
+    axis: expression
+    emotion: 温馨
+    label: 温和靠近
+    zh: "身体朝向对方转 10°、前倾 3°，视线落在对方眉心，手停在半空 0.2s 后再完成动作"
+    en: "body turns 10deg toward other, leans 3deg, gaze at brow center, hand pauses 0.2s before completion"
+    effect: "亲密有因果与收束，不靠笑容堆砌"
+    applicable: ["温馨", "重逢"]
+    conflicts: []
+    risk_tags: ["接触穿模"]
+    model_support: unknown
+  - id: P-007
+    axis: expression
+    emotion: 坚定
+    label: 主动定势
+    zh: "双脚站稳、重心前移半个脚掌，目光锁定对方眼睛，开口前有一次 0.3s 静止"
+    en: "feet planted, weight forward half sole, gaze locked on eyes, 0.3s stillness before speech"
+    effect: "与前倾型行为基线呼应，形成人物一致"
+    applicable: ["坚定", "主动", "对峙"]
+    conflicts: []
+    risk_tags: ["脚步瞬移"]
+    model_support: unknown
+  - id: P-008
+    axis: expression
+    emotion: 惊讶
+    label: 短暂后撤
+    zh: "上身后撤 3°、眉峰上抬后 0.3s 内回落，双手保持在原位不抬起"
+    en: "torso withdraws 3deg, brow peaks then settles within 0.3s, hands stay put"
+    effect: "反应有起落，避免定格瞪视"
+    applicable: ["惊讶", "转折"]
+    conflicts: []
+    risk_tags: ["动作过度"]
+    model_support: unknown

@@ -38,3 +38,91 @@ items:
     conflicts: []
     risk_tags: ["头部跟转", "斗鸡眼"]
     model_support: unknown
+  - id: E-005
+    axis: emotion
+    emotion: 悲伤
+    label: 下唇内收
+    zh: "下唇向内收 1mm 并压住 0.5s，上唇与眉间保持不动"
+    en: "lower lip tucks in 1mm and holds 0.5s, upper lip and brow unchanged"
+    effect: "克制的悲伤，区别于哭泣式脸谱"
+    applicable: ["悲伤", "克制", "特写"]
+    conflicts: []
+    risk_tags: ["嘴角下撇过度"]
+    model_support: unknown
+  - id: E-006
+    axis: emotion
+    emotion: 悲伤
+    label: 泪光不上溢
+    zh: "下眼睑湿润反光，泪线停在睑缘不上溢，单次眨眼后维持"
+    en: "lower lid glistens, tear line stays at lid margin without falling, one blink"
+    effect: "避免夸张落泪的同质化表达"
+    applicable: ["悲伤", "重逢", "特写"]
+    conflicts: []
+    risk_tags: ["泪流满面", "五官形变"]
+    model_support: unknown
+  - id: E-007
+    axis: emotion
+    emotion: 温馨
+    label: 单侧颧肌
+    zh: "仅左侧颧大肌抬起 1.5mm，嘴角不对称，右侧面部保持中性"
+    en: "only left zygomaticus lifts 1.5mm, asymmetric mouth corner, right face neutral"
+    effect: "非对称微笑，消除模板化笑容"
+    applicable: ["温馨", "重逢", "特写"]
+    conflicts: []
+    risk_tags: ["对称假笑", "笑容过度"]
+    model_support: unknown
+  - id: E-008
+    axis: emotion
+    emotion: 温馨
+    label: 眼睑放松
+    zh: "上眼睑自然回落 1mm、下眼睑微隆，眉距不变，不咧嘴"
+    en: "upper lid relaxes 1mm, lower lid slightly rises, brow distance unchanged, no grin"
+    effect: "温和而不外放的亲情表达"
+    applicable: ["温馨", "照料", "特写"]
+    conflicts: []
+    risk_tags: ["眯眼过度"]
+    model_support: unknown
+  - id: E-009
+    axis: emotion
+    emotion: 惊讶
+    label: 吸气定格
+    zh: "先有一次短吸气与鼻翼微张 1mm，眉峰上抬 2mm 后 0.3s 内回落"
+    en: "short inhale with 1mm nostril flare, brow peaks +2mm then returns within 0.3s"
+    effect: "有起落周期，避免全程瞪眼"
+    applicable: ["惊讶", "转折"]
+    conflicts: []
+    risk_tags: ["表情凝固", "眉形漂移"]
+    model_support: unknown
+  - id: E-010
+    axis: emotion
+    emotion: 犹豫
+    label: 吞咽与喉动
+    zh: "喉结/颈部一次吞咽动作，视线落向地面 0.4s，再抬回对话对象"
+    en: "one swallow, gaze drops to ground 0.4s then returns to interlocutor"
+    effect: "以生理动作替代「犹豫」标签"
+    applicable: ["犹豫", "对峙"]
+    conflicts: []
+    risk_tags: ["颈部形变"]
+    model_support: unknown
+  - id: E-011
+    axis: emotion
+    emotion: 释然
+    label: 肩线回落
+    zh: "双肩回落 3mm 伴随一次长呼气，眼睑闭合 0.2s 再睁开，嘴角保持中性"
+    en: "shoulders drop 3mm with one long exhale, eyes close 0.2s then open, mouth stays neutral"
+    effect: "身体先于面部释放，区别于笑"
+    applicable: ["释然", "温馨", "结尾"]
+    conflicts: []
+    risk_tags: ["闭眼融化"]
+    model_support: unknown
+  - id: E-012
+    axis: emotion
+    emotion: 坚定
+    label: 下颌收紧
+    zh: "下颌线收紧 2°、咬肌轻隆，目光锁定单一对象 1.0s 不游移"
+    en: "jaw tightens 2deg, masseter slightly rises, gaze locks one target 1.0s"
+    effect: "以肌群与锁定时长表达决心"
+    applicable: ["坚定", "对峙", "主动"]
+    conflicts: []
+    risk_tags: ["咬肌过度", "五官形变"]
+    model_support: unknown

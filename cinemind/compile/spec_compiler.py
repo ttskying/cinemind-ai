@@ -101,6 +101,13 @@ class SpecCompiler:
             ])))
             out.append(tmpl.format(identity_lock=c.identity_lock,
                                    immutable_fields=",".join(c.immutable_fields)))
+            axes = " / ".join(self._lines([
+                ("气质基调", c.temperament), ("行为基线", c.behavior_baseline),
+                ("说话节奏", c.speech_rhythm), ("习惯动作", c.habit_gesture),
+                ("情绪触发", c.emotion_trigger), ("关系位势", c.relation_stance),
+            ]))
+            if axes.strip():
+                out.append("  差异轴：" + axes)
         return out
 
     def _M04(self, s: ProductionSpec, lang: str) -> list[str]:
@@ -149,7 +156,8 @@ class SpecCompiler:
             return []
         out: list[str] = []
         for p in v.performances:
-            out.append(f"[{p.stage_id}] " + " / ".join(self._lines([
+            head = f"[{p.character_id}@{p.stage_id}] " if p.character_id else f"[{p.stage_id}] "
+            out.append(head + " / ".join(self._lines([
                 ("触发", p.trigger), ("表情", p.expression), ("微表情", p.micro_expression),
                 ("视线", p.gaze), ("动作", p.gesture), ("台词", p.line), ("口型", p.lip_sync),
                 ("入镜状态", p.entry_state), ("出镜状态", p.exit_state),

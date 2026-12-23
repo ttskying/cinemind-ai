@@ -43,6 +43,8 @@ class CraftItem:
     risk_tags: list[str] = field(default_factory=list)
     model_support: str = "unknown"
     version: str = "0.1"
+    axis: str = ""       # 结构轴：character_traits 的差异轴 / 表演情绪轴
+    emotion: str = ""    # 情绪标签：用于按(角色,阶段,情绪)确定性选候选
 
     @property
     def evidence(self) -> str:
@@ -55,6 +57,7 @@ class CraftItem:
             "applicable": self.applicable, "conflicts": self.conflicts,
             "risk_tags": self.risk_tags, "model_support": self.model_support,
             "version": self.version, "evidence": self.evidence,
+            "axis": self.axis, "emotion": self.emotion,
         }
 
 
@@ -78,6 +81,8 @@ class CraftLibrary:
                     conflicts=raw.get("conflicts", []), risk_tags=raw.get("risk_tags", []),
                     model_support=str(raw.get("model_support", "unknown")),
                     version=self._versions[domain],
+                    axis=str(raw.get("axis", "")),
+                    emotion=str(raw.get("emotion", "")),
                 )
                 self._items[item.id] = item
 

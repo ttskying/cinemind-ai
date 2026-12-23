@@ -1,0 +1,257 @@
+# 工艺库 · 角色差异轴子域（去脸谱化）
+# 每个轴提供多个「可观察、可判定」的行为候选；角色身份锁负责不换脸，差异轴负责不是同一个人。
+# 纪律：禁止用「温柔/内向/霸气」等抽象形容词直接填槽，必须落成动作、节奏、视线、呼吸或触发条件。
+domain: character_traits
+version: "0.1"
+items:
+  # --- 轴1：气质基调 temperament ---
+  - id: X-001
+    axis: temperament
+    label: 克制收敛型
+    zh: "情绪外显幅度控制在肩颈不动，仅眼周与嘴角参与；停顿先于动作"
+    en: "restrained: shoulders still, only eye and mouth corner engage, pause before action"
+    effect: "与外放型形成可辨识的表演反差"
+    applicable: ["temperament", "克制", "沉稳", "悲伤"]
+    conflicts: ["X-002"]
+    risk_tags: ["面瘫", "木讷"]
+    model_support: unknown
+  - id: X-002
+    axis: temperament
+    label: 外放 expressive 型
+    zh: "情绪先由眉峰与手势起势，再带动躯干；单次手势幅度不过肩线"
+    en: "expressive: brow and gesture lead, torso follows, single gesture stays below shoulder line"
+    effect: "动作起势顺序与克制型相反，避免角色重合"
+    applicable: ["temperament", "外放", "热烈", "争执"]
+    conflicts: ["X-001"]
+    risk_tags: ["手势过度", "五官形变"]
+    model_support: unknown
+  - id: X-003
+    axis: temperament
+    label: 观察型
+    zh: "先扫视环境再落回对话对象，开口前有一次可测的视线定格 0.3s"
+    en: "observant: scans environment then returns to interlocutor, 0.3s gaze hold before speech"
+    effect: "以视线路径区分，而非靠台词标签"
+    applicable: ["temperament", "谨慎", "警觉", "旁观"]
+    conflicts: []
+    risk_tags: ["视线游移", "斗鸡眼"]
+    model_support: unknown
+  - id: X-004
+    axis: temperament
+    label: 照料型
+    zh: "动作终点始终朝向对方舒适区：递物、扶肩或让位，接触前先有 0.2s 迟疑"
+    en: "nurturing: action endpoints orient to the other's comfort, 0.2s hesitation before touch"
+    effect: "关系行为外化，避免「温柔」抽象词"
+    applicable: ["temperament", "照料", "温馨", "父女"]
+    conflicts: []
+    risk_tags: ["接触穿模"]
+    model_support: unknown
+
+  # --- 轴2：行为基线 behavior_baseline ---
+  - id: X-011
+    axis: behavior_baseline
+    label: 呼吸先于表情
+    zh: "每次情绪转折前先有一次可见胸廓起伏，再进入面部变化"
+    en: "visible chest rise/fall precedes every facial change"
+    effect: "生理先后次序可判定，区分角色反应速度"
+    applicable: ["behavior_baseline", "情绪转折", "特写"]
+    conflicts: []
+    risk_tags: ["胸腔形变"]
+    model_support: unknown
+  - id: X-012
+    axis: behavior_baseline
+    label: 手部自持
+    zh: "非台词阶段双手交叠或扶住实体支撑物，不出现无因挥手"
+    en: "hands clasped or resting on a physical support when not speaking"
+    effect: "以静态姿态锚定角色，抑制随机手势"
+    applicable: ["behavior_baseline", "静态", "对话"]
+    conflicts: ["X-014"]
+    risk_tags: ["手部穿模"]
+    model_support: unknown
+  - id: X-013
+    axis: behavior_baseline
+    label: 重心后移
+    zh: "受刺激时重心后移约半个脚掌、上身后倾 3°，不后退步"
+    en: "weight shifts back half a sole, torso tilts 3deg, feet stay planted"
+    effect: "防御性身体语言，与主动前倾角色区分"
+    applicable: ["behavior_baseline", "对峙", "退缩"]
+    conflicts: ["X-014"]
+    risk_tags: ["脚步瞬移"]
+    model_support: unknown
+  - id: X-014
+    axis: behavior_baseline
+    label: 重心前倾
+    zh: "意图表达时重心前移、上身前倾 5°，脚掌不离地，收束时回正"
+    en: "weight shifts forward, torso leans 5deg, soles stay grounded, returns upright on completion"
+    effect: "主动性身体语言，与重心后移形成对立"
+    applicable: ["behavior_baseline", "主动", "劝说", "重逢"]
+    conflicts: ["X-012", "X-013"]
+    risk_tags: ["脚步瞬移"]
+    model_support: unknown
+
+  # --- 轴3：说话节奏 speech_rhythm ---
+  - id: X-021
+    axis: speech_rhythm
+    label: 短句停顿型
+    zh: "每句 4-7 字，句间停顿 0.5s，尾音下沉，无填充词"
+    en: "4-7 characters per line, 0.5s pause between lines, falling cadence"
+    effect: "台词节奏成为角色声纹，避免全员同腔"
+    applicable: ["speech_rhythm", "克制", "沉稳"]
+    conflicts: ["X-022"]
+    risk_tags: ["口型错位"]
+    model_support: unknown
+  - id: X-022
+    axis: speech_rhythm
+    label: 连贯推进型
+    zh: "单句 12-18 字不断气，句尾不降调，语速快于常速约 15%"
+    en: "12-18 characters per breath, level ending, ~15% faster than neutral"
+    effect: "与短句停顿型形成可听辨反差"
+    applicable: ["speech_rhythm", "外放", "急切"]
+    conflicts: ["X-021"]
+    risk_tags: ["口型错位", "吞字"]
+    model_support: unknown
+  - id: X-023
+    axis: speech_rhythm
+    label: 先听后答型
+    zh: "对方话毕留 0.6s 静默，先点头 3° 再启唇，首句只复述对方末词"
+    en: "0.6s silence after interlocutor, 3deg nod before speaking, first line echoes last word"
+    effect: "把倾听写进节奏而非台词标签"
+    applicable: ["speech_rhythm", "观察", "谨慎"]
+    conflicts: []
+    risk_tags: ["口型提前"]
+    model_support: unknown
+  - id: X-024
+    axis: speech_rhythm
+    label: 气声收尾型
+    zh: "句尾音量降一档并带一次轻呼气，末字口型保持 0.2s 再闭合"
+    en: "volume drops one stop with soft exhale at line end, final mouth shape holds 0.2s"
+    effect: "以呼气与口型收束区分，适合温情/虚弱角色"
+    applicable: ["speech_rhythm", "照料", "温馨", "虚弱"]
+    conflicts: []
+    risk_tags: ["无声张嘴"]
+    model_support: unknown
+
+  # --- 轴4：习惯动作 habit_gesture ---
+  - id: X-031
+    axis: habit_gesture
+    label: 整理袖口
+    zh: "思忖时右手拇指与食指捏一下左袖口，0.3s 后松手，全片重复不超过 2 次"
+    en: "right thumb-index pinches left cuff when thinking, releases in 0.3s, max 2 times"
+    effect: "可复现的人物小动作，带频次上限防泛滥"
+    applicable: ["habit_gesture"]
+    conflicts: []
+    risk_tags: ["手部穿模", "重复动作"]
+    model_support: unknown
+  - id: X-032
+    axis: habit_gesture
+    label: 指腹摩挲
+    zh: "左手指腹沿物件边缘缓慢摩挲一次，视线不离开对方"
+    en: "left fingertip traces an object edge once while gaze stays on interlocutor"
+    effect: "视线与手部解耦的动作指纹"
+    applicable: ["habit_gesture"]
+    conflicts: []
+    risk_tags: ["手部穿模"]
+    model_support: unknown
+  - id: X-033
+    axis: habit_gesture
+    label: 抬手护光
+    zh: "强光或情绪涌入时抬手遮眉 0.4s，指缝间仍可见眼神，随后放下"
+    en: "raises hand to shield brow for 0.4s, eyes visible through fingers, then lowers"
+    effect: "遮挡与露眼的先后构成辨识点"
+    applicable: ["habit_gesture"]
+    conflicts: []
+    risk_tags: ["遮挡过度", "手部穿模"]
+    model_support: unknown
+  - id: X-034
+    axis: habit_gesture
+    label: 垂手攥放
+    zh: "垂在身侧的手先攥紧 0.4s 再逐指松开，肩线保持不动"
+    en: "hanging hand clenches 0.4s then releases finger by finger, shoulder line still"
+    effect: "不依赖面部即可读出的压抑情绪"
+    applicable: ["habit_gesture"]
+    conflicts: []
+    risk_tags: ["手部形变"]
+    model_support: unknown
+
+  # --- 轴5：情绪触发点 emotion_trigger ---
+  - id: X-041
+    axis: emotion_trigger
+    label: 被注视触发
+    zh: "仅当对话对象持续凝视超过 0.5s 时出现视线回避，其余阶段不触发"
+    en: "gaze avoidance triggers only after >0.5s of sustained eye contact"
+    effect: "明确触发条件，避免全片持续躲闪"
+    applicable: ["emotion_trigger"]
+    conflicts: []
+    risk_tags: ["视线乱飘"]
+    model_support: unknown
+  - id: X-042
+    axis: emotion_trigger
+    label: 物件触发
+    zh: "仅接触指定遗物/信物时手指停顿 0.3s，其余动作按剧本推进不变"
+    en: "fingers pause 0.3s only upon touching the designated keepsake"
+    effect: "道具与情绪因果绑定"
+    applicable: ["emotion_trigger"]
+    conflicts: []
+    risk_tags: ["无因停顿"]
+    model_support: unknown
+  - id: X-043
+    axis: emotion_trigger
+    label: 距离触发
+    zh: "当双方间距缩至一臂内时呼吸变浅、下颌微收 2°，-step 不后退"
+    en: "within arm's length breathing shallows and chin tucks 2deg, feet stay"
+    effect: "把空间距离写成可判定触发器"
+    applicable: ["emotion_trigger"]
+    conflicts: []
+    risk_tags: ["站位突变"]
+    model_support: unknown
+  - id: X-044
+    axis: emotion_trigger
+    label: 称呼触发
+    zh: "仅听到特定称呼时眼睑上抬 1mm 后立刻垂下，身体其余部分静止"
+    en: "hearing the specific address lifts upper lid 1mm then drops, body otherwise still"
+    effect: "台词与微表情因果闭环"
+    applicable: ["emotion_trigger"]
+    conflicts: []
+    risk_tags: ["表情过度"]
+    model_support: unknown
+
+  # --- 轴6：关系位势 relation_stance ---
+  - id: X-051
+    axis: relation_stance
+    label: 仰视位势
+    zh: "站位低于对方半个身位或坐姿，视线向上 8°，不抢话"
+    en: "positioned half a head lower or seated, gaze +8deg upward, yields turns"
+    effect: "关系通过机位与高度表达，不靠标签"
+    applicable: ["relation_stance"]
+    conflicts: ["X-052"]
+    risk_tags: ["身高突变"]
+    model_support: unknown
+  - id: X-052
+    axis: relation_stance
+    label: 平视对等
+    zh: "与对方眼高齐平，对话轮次各占一半，无让位动作"
+    en: "eye level with interlocutor, equal turn share, no yielding gesture"
+    effect: "对等关系的可判定基线"
+    applicable: ["relation_stance"]
+    conflicts: ["X-051", "X-053"]
+    risk_tags: ["眼高漂移"]
+    model_support: unknown
+  - id: X-053
+    axis: relation_stance
+    label: 俯护位势
+    zh: "站位略高或侧身挡在风口/光源一侧，视线每次落向对方肩线再回眼"
+    en: "stands slightly higher or angles to shield from light/wind, gaze drops to other's shoulder then returns"
+    effect: "保护者姿态外化，与仰视形成对照"
+    applicable: ["relation_stance", "父女", "照料"]
+    conflicts: ["X-052"]
+    risk_tags: ["身高突变"]
+    model_support: unknown
+  - id: X-054
+    axis: relation_stance
+    label: 侧离位势
+    zh: "侧身 30° 相对、肩线不平行，回应时仅转头不转躯干，保持半步距离"
+    en: "torso angled 30deg, shoulders not parallel, turns head only when responding, half-step apart"
+    effect: "疏离感由角度表达，不靠冷漠标签"
+    applicable: ["relation_stance", "疏离", "对峙"]
+    conflicts: []
+    risk_tags: ["站位突变"]
+    model_support: unknown

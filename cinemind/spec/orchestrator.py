@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -35,6 +36,118 @@ RISK_POSITIVE_PAIR: dict[str, str] = {
     "N-001": "T-003", "N-002": "P-001", "N-003": "T-001",
     "N-004": "T-002", "N-005": "K-004",
 }
+
+# 角色差异轴（身份锁防换脸，差异轴防脸谱化）
+TRAIT_AXES: tuple[tuple[str, str], ...] = (
+    ("temperament", "气质基调"),
+    ("behavior_baseline", "行为基线"),
+    ("speech_rhythm", "说话节奏"),
+    ("habit_gesture", "习惯动作"),
+    ("emotion_trigger", "情绪触发点"),
+    ("relation_stance", "关系位势"),
+)
+
+EMOTION_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "悲伤": ("去世", "离世", "死亡", "哭", "泪", "告别", "悲伤", "哀"),
+    "温馨": ("重逢", "拥抱", "温暖", "温馨", "微笑", "父亲", "母亲", "家"),
+    "惊讶": ("突然", "惊讶", "意外", "愣", "怔"),
+    "犹豫": ("犹豫", "迟疑", "欲言又止", "停顿", "不敢"),
+    "坚定": ("决定", "坚定", "决意", "挺身", "守护"),
+    "释然": ("释然", "放下", "安心", "平静", "痊愈"),
+}
+EMOTION_ORDER = ("悲伤", "温馨", "犹豫", "坚定", "惊讶", "释然")
+
+
+def _stable_index(key: str, size: int) -> int:
+    """稳定哈希选下标：同一输入必得同一结果，不用随机数，保住可复现性。"""
+    if size <= 1:
+        return 0
+    digest = hashlib.sha256(key.encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") % size
+
+
+def _infer_emotion(beat: str, user_input: str, idx: int) -> str:
+    for emo, kws in EMOTION_KEYWORDS.items():
+        if any(k in beat for k in kws):
+            return emo
+    for emo, kws in EMOTION_KEYWORDS.items():
+        if any(k in user_input for k in kws):
+            return EMOTION_ORDER[(EMOTION_ORDER.index(emo) + idx) % len(EMOTION_ORDER)]
+    return EMOTION_ORDER[idx % len(EMOTION_ORDER)]
+
+
+def _ranked_pool(pool: list[Any], emotion: str) -> list[Any]:
+    """同情绪优先、其余情绪补位，使阶段数超过单情绪候选数时仍保持去重。"""
+    return [i for i in pool if i.emotion == emotion] + [i for i in pool if i.emotion != emotion]
+
+
+def _pick_distinct(pool: list[Any], key: str, used: set[str], slot: str) -> Any | None:
+    """稳定哈希选候选并按 used 线性探测，避免同项目角色/阶段复用同一工艺项。"""
+    if not pool:
+        return None
+    start = _stable_index(f"{key}|{slot}", len(pool))
+    for offset in range(len(pool)):
+        it = pool[(start + offset) % len(pool)]
+        if it.id not in used:
+            return it
+    return pool[start]
+
+
+def _assign_traits(chars: list[Character], user_input: str) -> list[str]:
+    """为每个人物在六条差异轴上分配互不重复的可观察行为；返回工艺项 ID。"""
+    used: dict[str, set[str]] = {axis: set() for axis, _ in TRAIT_AXES}
+    chosen_ids: list[str] = []
+    for idx, c in enumerate(chars):
+        ids: list[str] = []
+        for axis, _ in TRAIT_AXES:
+            pool = [i for i in LIBRARY.items("character_traits") if i.axis == axis]
+            item = _pick_distinct(pool, f"{user_input[:80]}|{c.char_id}|{idx}",
+                                  used[axis], axis)
+            if item is None:
+                continue
+            used[axis].add(item.id)
+            setattr(c, axis, item.zh)
+            ids.append(item.id)
+        c.trait_ids = ids
+        chosen_ids.extend(ids)
+    return chosen_ids
+
+
+def _build_performances(stages: list[Any], chars: list[Character],
+                        user_input: str) -> tuple[list[Performance], list[str]]:
+    """按(角色, 阶段, 情绪)从工艺库确定性选取表演与微表情，消除全员共用占位。"""
+    actors = chars or [Character(char_id="主角", identity_lock="全程同一张脸")]
+    expr_pool = [i for i in LIBRARY.items("performance") if i.emotion]
+    micro_pool = [i for i in LIBRARY.items("micro_expression") if i.emotion]
+    gaze_pool = [i for i in (LIBRARY.get("E-004"), LIBRARY.get("E-010")) if i]
+    used_expr: set[str] = set()
+    used_micro: set[str] = set()
+    rows: list[Performance] = []
+    chosen_ids: list[str] = []
+    for idx, st in enumerate(stages):
+        emo = _infer_emotion(st.beat, user_input, idx)
+        for c in actors:
+            key = f"{user_input[:80]}|{c.char_id}|{st.shot_id}|{emo}"
+            expr = _pick_distinct(_ranked_pool(expr_pool, emo), key, used_expr, "expression")
+            micro = _pick_distinct(_ranked_pool(micro_pool, emo), key, used_micro, "micro_expression")
+            gaze = _pick_distinct(gaze_pool, key, set(), "gaze")
+            if expr:
+                used_expr.add(expr.id)
+            if micro:
+                used_micro.add(micro.id)
+            ids = [i.id for i in (expr, micro, gaze) if i]
+            chosen_ids.extend(ids)
+            rows.append(Performance(
+                stage_id=st.shot_id, character_id=c.char_id, trigger=st.beat,
+                expression=expr.zh if expr else "按阶段情绪具体描述，禁止抽象词",
+                micro_expression=micro.zh if micro else "按角色情绪具体描述，禁止抽象词",
+                gaze=gaze.zh if gaze else "视线目标明确到具体对象，跨阶段不突变",
+                gesture=c.habit_gesture,
+                entry_state=f"{c.char_id}@{st.shot_id} 入镜：静止于画面三分线，朝向与上一阶段出镜方向一致",
+                exit_state=f"{c.char_id}@{st.shot_id} 出镜：保持同一朝向，不瞬移不闪现，交由下一段首帧承接",
+                expression_ids=ids,
+            ))
+    return rows, chosen_ids
 
 
 def load_roles() -> dict[str, Any]:
@@ -98,6 +211,7 @@ class SpecOrchestrator:
         if not chars:
             chars = [Character(char_id="主角", identity_lock="全程同一张脸、同一服装",
                                immutable_fields=["五官", "发型", "服装"])]
+        trait_ids = _assign_traits(chars, user_input)
 
         # M09 变化四元组：每阶段边界一条，完成方式一律 cut
         changes = [Change(change_id=f"c{i+1}", stage_id=st.shot_id,
@@ -138,17 +252,8 @@ class SpecOrchestrator:
                                       for i, st in enumerate(stages)])
         light_curve, perf_curve, audio_curve = curve(), curve(), curve()
 
-        # 出入镜状态：由阶段动作与镜头骨架确定，作为下一段的边界锚
-        performances = []
-        for idx, st in enumerate(stages):
-            performances.append(Performance(
-                stage_id=st.shot_id, trigger=st.beat,
-                expression="与阶段情绪一致",
-                micro_expression=one("E-001", "嘴角上扬约 2mm，仅颧大肌参与，其余面部肌群保持"),
-                gaze=one("E-004", "视线偏移约 5°，头部不动，仅眼球运动"),
-                entry_state=f"{st.shot_id} 入镜：静止于画面三分线，朝向与上一阶段出镜方向一致",
-                exit_state=f"{st.shot_id} 出镜：保持同一朝向，不瞬移不闪现，交由下一段首帧承接",
-            ))
+        # 角色×阶段表演指纹：稳定哈希选候选，消除全角色共用同一微表情/占位句
+        performances, perf_craft_ids = _build_performances(stages, chars, user_input)
 
         spec = ProductionSpec(
             project_id=project.id, title=project.title, brief=user_input[:500],
@@ -180,7 +285,7 @@ class SpecOrchestrator:
             acceptance=AcceptanceSpec(program_checks=REGISTRY.required_checks(),
                                       visual_checks=["身份一致", "无卡顿", "无融化"],
                                       evidence_frames=[], verdict="UNKNOWN"),
-            modules={"craft_ids": craft_ids},
+            modules={"craft_ids": LIBRARY.resolve(craft_ids + trait_ids + perf_craft_ids)["kept"]},
         )
         return spec
 
