@@ -1,0 +1,82 @@
+# 制作团队岗位→模型绑定表（五层架构 §3：多模型按需搭配、并行、跨 Bot 协同）
+# 纪律：
+#   1) 候选模型只有具备 config/models/{id}.yaml 且所需能力显式 true、密钥就绪时才 READY；
+#   2) 未配置档案一律 UNCONFIGURED，禁止伪造已接通；
+#   3) 增删模型/岗位只改本 YAML，不改 Python 引擎。
+version: "1.0"
+
+roles:
+  storyboard_copy:
+    name: 分镜文案
+    capability: text_generation
+    candidates: ["gemini-4", "hy4-flash-free"]
+    parallel_safe: true
+
+  blind_review:
+    name: 独立盲审
+    capability: reasoning
+    candidates: ["claude-opus", "codex", "hy4-flash-free"]
+    parallel_safe: true
+    note: "与创作模型独立上下文，禁止读取生成提示词以避免自我确认偏差"
+
+  still_image:
+    name: 静帧生成
+    capability: text_to_image
+    candidates: ["image-2.6", "nano-banana-2"]
+    parallel_safe: true
+    note: "Image 2.6 为主、Nano Banana 辅助；当前账户实测 402 需充值"
+
+  video_gen:
+    name: 动态生成
+    capability: text_to_video
+    candidates: ["omni-1.2-flash", "jimeng", "xiaoyunque", "minimax-h3"]
+    parallel_safe: true
+    note: "Google Flow Omni 1.2 Flash 为主，按需调用即梦/小云雀/MiniMax H3"
+
+  music:
+    name: 配乐
+    capability: music_generation
+    candidates: ["seed-audio-1.5", "lyria-4"]
+    parallel_safe: true
+    note: "生成后须先交本人试听确认（审看板 human_gate）"
+
+  voiceover:
+    name: 配音
+    capability: tts
+    candidates: ["fish-audio", "seed-tts-3.0"]
+    parallel_safe: true
+
+  three_d:
+    name: 3D 场景与三维镜头协同
+    capability: three_d_generation
+    candidates: ["three-d-master-bot"]
+    parallel_safe: true
+    handoff: "Orca 调度 Bot 总库「3D 建模大师」"
+
+  local_edit:
+    name: 本地剪辑与后期合成
+    capability: local_compositing
+    candidates: ["local-ffmpeg", "chatcut-desktop"]
+    local_only: true
+    parallel_safe: false
+
+  research_publish:
+    name: 资料搜集与多平台发布辅助
+    capability: research
+    candidates: ["ego-lite"]
+    parallel_safe: true
+
+# 本地能力：不依赖外部模型档案，由本仓库代码真实提供
+local_capabilities:
+  local-ffmpeg:
+    module: "video.compositor:Compositor"
+    status: READY
+  spec-compiler:
+    module: "compile.spec_compiler:compile_spec"
+    status: READY
+  spec-gate:
+    module: "verify.spec_auditor:audit_spec"
+    status: READY
+  seam-detection:
+    module: "verify.l3_media:MediaVerifier.check_seams"
+    status: READY

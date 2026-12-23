@@ -1,0 +1,53 @@
+# 1+N 流程分流表（数据即能力：增改片型不改 Python 引擎）
+# 由视频 Bot 作为总控接收主题与需求，按片子定位与类型分流到对应工作流，再衔接后续分发。
+version: "1.0"
+
+workflows:
+  replication:
+    name: 视频复刻与逆向
+    keywords: ["复刻", "还原", "参考视频", "同款", "拆解", "逆向", "仿拍"]
+    phases: ["素材入库", "结构体检", "三层逆向", "迁移验证", "规格编译", "生成", "质检"]
+    skills: ["reference_lab", "structure_check", "craft_library", "spec_compiler", "spec_gate"]
+    human_gates: ["kickoff_alignment", "review_board", "budget_gate"]
+    deliverables: ["反推规格(INFERRED)", "范式迁移报告", "成片(纯净版+署名版)"]
+
+  motion_promo:
+    name: 动效宣传片
+    keywords: ["宣传", "动效", "品牌", "海报动", "发布会", "产品片", "广告"]
+    phases: ["立项对齐", "定调小样", "版式与字卡", "分镜", "局部精修", "合成", "质检发布"]
+    skills: ["spec_orchestrator", "craft_library", "spec_compiler", "compositor", "quality_gates"]
+    human_gates: ["kickoff_alignment", "review_board", "budget_gate"]
+    deliverables: ["定调小样", "全片分镜", "成片(纯净版+署名版)", "封面"]
+
+  science_collage:
+    name: 科普拼贴
+    keywords: ["科普", "知识", "讲解", "信息图", "拼贴", "教程", "图解"]
+    phases: ["立项对齐", "脚本与信息结构", "字卡设计", "分镜", "配音与音效", "合成", "质检发布"]
+    skills: ["spec_orchestrator", "craft_library", "spec_compiler", "audio_spec", "compositor"]
+    human_gates: ["kickoff_alignment", "review_board", "budget_gate"]
+    deliverables: ["脚本", "分镜", "配音音轨", "成片(纯净版+署名版)"]
+
+  ai_storyboard:
+    name: AI 分镜短片
+    keywords: ["分镜", "短片", "剧本", "故事", "剧情", "人物", "场景", "微表情", "台词"]
+    phases: ["立项对齐", "角色定妆", "全片分镜", "规格编译", "静帧/动态生成", "合成", "质检"]
+    skills: ["spec_orchestrator", "craft_library", "spec_compiler", "spec_gate", "segment_planner", "compositor"]
+    human_gates: ["kickoff_alignment", "review_board", "budget_gate"]
+    deliverables: ["角色定妆总览", "全片分镜", "规格书与提示词", "成片(纯净版+署名版)"]
+
+  long_video:
+    name: 长视频衔接
+    keywords: ["长视频", "连续", "衔接", "无卡顿", "卡帧", "转场", "连贯"]
+    min_duration: 15
+    phases: ["立项对齐", "规格编译", "DP 切分", "边界状态包", "衔接计划", "合成", "接缝真判"]
+    skills: ["spec_orchestrator", "spec_compiler", "segment_planner", "stitch_plan", "compositor", "seam_detection"]
+    human_gates: ["kickoff_alignment", "review_board", "budget_gate"]
+    deliverables: ["切分与衔接计划", "可重放 ffmpeg 脚本", "接缝检测报告", "成片"]
+
+  general:
+    name: 通用创作
+    keywords: []
+    phases: ["立项对齐", "规格编译", "生成", "合成", "质检"]
+    skills: ["spec_orchestrator", "craft_library", "spec_compiler", "spec_gate", "quality_gates"]
+    human_gates: ["kickoff_alignment", "review_board", "budget_gate"]
+    deliverables: ["规格书与提示词", "成片(纯净版+署名版)"]

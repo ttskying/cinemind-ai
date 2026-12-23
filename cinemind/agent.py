@@ -137,6 +137,8 @@ class Delivery:
     compile: dict[str, Any] | None = None      # 编译结果（digest / 版本 / 方言）
     spec_audit: dict[str, Any] | None = None   # Spec Gate 规格门禁结论
     rules_injection: dict[str, Any] | None = None  # 范式库已验证规则注入记录
+    brain_injection: dict[str, Any] | None = None  # 记忆与审美层注入记录
+    flow_route: dict[str, Any] | None = None       # 1+N 分流路线
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -154,6 +156,8 @@ class Delivery:
             "compile": self.compile,
             "spec_audit": self.spec_audit,
             "rules_injection": self.rules_injection,
+            "brain_injection": self.brain_injection,
+            "flow_route": self.flow_route,
         }
 
 
@@ -209,6 +213,17 @@ class Agent:
         # 范式库规则注入：仅注入已验证 Pattern 与已晋级工艺项，可追溯、幂等
         from lab.rule_injector import inject_into_messages
         rules_injection = inject_into_messages(messages)
+        # 五层架构 L1：导演大脑（职责边界/审美判断/踩坑记忆）跨窗口注入，非 FACT
+        from memory.brain import DirectorBrain
+        from flow import FlowDispatcher
+        brain = DirectorBrain()
+        brain_block = brain.context_block(user_input)
+        if brain_block:
+            messages.append({"role": "user", "content": brain_block})
+        brain_injection = {"status": "PASS" if brain_block else "UNKNOWN",
+                           "chars": len(brain_block),
+                           "validated": brain.to_dict()["validated"]}
+        route = FlowDispatcher().route(user_input, self.project.brief)
         tools = self.registry.openai_tools()
         steps = 0
         llm_calls = 0
@@ -294,6 +309,8 @@ class Agent:
                     tool_calls_made=made,
                     honest_note=f"模型响应 finish_reason={resp.finish_reason}（可能截断或内容过滤），"
                                 "结果不完整，标记 UNKNOWN，不得宣称完成。",
+                    brain_injection=brain_injection,
+                    flow_route=route.to_dict(),
                 )
 
             if resp.has_tool_calls:
@@ -427,6 +444,8 @@ class Agent:
                 compile=compiled.to_dict() if compiled is not None else None,
                 spec_audit=audit_result.to_dict() if audit_result is not None else None,
                 rules_injection=rules_injection,
+                brain_injection=brain_injection,
+                flow_route=route.to_dict(),
                 honest_note=(
                     "本报告为方案级校验通过；无实际生成媒体，"
                     "不得宣称成片效果/无卡顿已验证（L3 未执行）。"
@@ -441,6 +460,8 @@ class Agent:
             steps=steps,
             tool_calls_made=made,
             honest_note="执行上限截断：结果为 UNKNOWN，不可宣称完成。",
+            brain_injection=brain_injection,
+            flow_route=route.to_dict(),
         )
 
 

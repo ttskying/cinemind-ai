@@ -1,0 +1,27 @@
+# 质量与成本门禁定义（五层架构 §5）
+# 纪律：所有门禁输出四态；人工确认未完成时整体不得为 PASS。
+version: "1.0"
+
+checkpoints:
+  kickoff_alignment:
+    name: 立项对齐
+    required_brief_fields: ["theme", "duration", "aspect"]
+    confirm_required: false
+  review_board:
+    name: 阶段试听与拼图确认
+    board_items: ["配乐试听", "定调小样", "角色定妆", "全片分镜", "局部精修", "多款封面"]
+    confirm_required: true
+  budget_gate:
+    name: 预算把关
+    confirm_required: true
+    note: "消耗积分的动态生成前核对实时报价与预算上限；无实时报价时如实 UNKNOWN，禁止编造价格"
+  final_qc:
+    name: 质检与收尾
+    require_clean: true
+    require_credited: true
+    check_media: true
+    version_archive: true
+  closeout:
+    name: 清单巡检与临时文件清理
+    temp_scope: "data/tmp/{project_id}/"
+    confirm_required: false

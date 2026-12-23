@@ -28,3 +28,12 @@ routes:
   review:             [beatapi, openai_compat]
   reference_reverse:  [beatapi, openai_compat]
   vision_qa:          [beatapi, openai_compat]
+  # 五层架构 §3 岗位任务：命名模型由 config/production_roles.yaml 按能力档案解析；
+  # 此处仅声明通用 fallback 路由，未配置档案时不放行。
+  storyboard_copy:    [beatapi, openai_compat]
+  blind_review:       [beatapi, openai_compat]
+  still_image:        [openai_compat]
+  video_gen:          [openai_compat]
+  music:              [openai_compat]
+  voiceover:          [openai_compat]
+  three_d_handoff:    [openai_compat]

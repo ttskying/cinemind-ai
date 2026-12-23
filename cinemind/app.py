@@ -433,6 +433,11 @@ def export_project_api(project_id: str) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=f"项目不存在：{project_id}")
 
 
+# 五层架构 API（记忆审美/流程调度/制作团队/素材工作台/质量成本）
+from five_layers import register as register_five_layers
+register_five_layers(app)
+
+
 # ---------------- 静态前端（注册在 API 之后，避免拦截 /api/*）----------------
 
 _FRONTEND = ROOT / "frontend"
