@@ -1,0 +1,60 @@
+# 工艺库 · 台词与声音提示子域（对白/打断/气口/环境声）
+# 纪律：台词必须绑定说话人、起止帧与语气，不允许全片无人说话；
+#       所有时间点由程序换算为帧号，不靠 LLM 自填时间码。
+domain: dialogue
+version: "0.1"
+items:
+  - id: D-001
+    label: 克制短句
+    zh: "短句 4-7 字，句间留 0.5s 气口，尾音下沉，不堆形容词"
+    en: "4-7 char lines, 0.5s breath gap, falling cadence"
+    effect: "台词短促可听辨，避免长句压画面"
+    applicable: ["克制", "悲伤", "通话"]
+    conflicts: ["D-002"]
+    risk_tags: ["口型错位"]
+    model_support: unknown
+  - id: D-002
+    label: 连贯推进句
+    zh: "单句 12-18 字，句尾不降调，速度略快，用于争辩或催促"
+    en: "12-18 char lines, level ending, faster pace for urgency"
+    effect: "推进节奏与情绪张力"
+    applicable: ["外放", "争执", "急切"]
+    conflicts: ["D-001"]
+    risk_tags: ["吞字", "口型错位"]
+    model_support: unknown
+  - id: D-003
+    label: 先听后答
+    zh: "对方话毕留 0.6s 静默，先点头再开口，首句只复述对方末词"
+    en: "0.6s silence after interlocutor, nod before speaking, echo last word"
+    effect: "倾听写入节奏，避免抢话"
+    applicable: ["观察", "谨慎", "对话"]
+    conflicts: []
+    risk_tags: ["口型早于声音"]
+    model_support: unknown
+  - id: D-004
+    label: 气声收尾
+    zh: "句尾音量降一档并带轻呼气，末字口型保持 0.2s 再闭合"
+    en: "volume drops one stop with soft exhale, final mouth shape holds 0.2s"
+    effect: "温情/虚弱角色声线，收束不依附字幕"
+    applicable: ["温馨", "虚弱", "告别"]
+    conflicts: []
+    risk_tags: ["无声张嘴"]
+    model_support: unknown
+  - id: D-005
+    label: 沉默承载
+    zh: "本阶段无一字台词，用眼神、呼吸与手部动作承载情绪，画面不配旁白"
+    en: "no spoken line; emotion carried by gaze, breath and hand only"
+    effect: "避免为凑台词而破坏克制感"
+    applicable: ["克制", "情绪转折", "留白"]
+    conflicts: ["D-001", "D-002"]
+    risk_tags: ["强行旁白", "张嘴无声"]
+    model_support: unknown
+  - id: D-006
+    label: 画外声先入
+    zh: "声音早于画面 6 帧进入，画面切入时台词已进行到第二字"
+    en: "audio leads picture by 6 frames; line is mid-way when picture cuts in"
+    effect: "J-cut 衔接，避免每段硬起"
+    applicable: ["转场", "长视频"]
+    conflicts: []
+    risk_tags: ["声画错位过大"]
+    model_support: unknown

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -114,40 +115,97 @@ def _assign_traits(chars: list[Character], user_input: str) -> list[str]:
 
 
 def _build_performances(stages: list[Any], chars: list[Character],
-                        user_input: str) -> tuple[list[Performance], list[str]]:
-    """按(角色, 阶段, 情绪)从工艺库确定性选取表演与微表情，消除全员共用占位。"""
+                        user_input: str) -> tuple[list[Performance], list[str], list[dict[str, Any]]]:
+    """按(角色, 阶段, 情绪)从工艺库确定性选取表演与微表情，消除全员共用占位。
+
+    台词同源：每(角色, 阶段)从 dialogue 工艺库确定性选 D-xxx，帧号由阶段帧号换算，
+    返回的 cue 列表与 M10 audio.dialogue_cues 共用同一来源（单一事实源）。
+    """
     actors = chars or [Character(char_id="主角", identity_lock="全程同一张脸")]
     expr_pool = [i for i in LIBRARY.items("performance") if i.emotion]
     micro_pool = [i for i in LIBRARY.items("micro_expression") if i.emotion]
+    dialogue_pool = LIBRARY.items("dialogue")
     gaze_pool = [i for i in (LIBRARY.get("E-004"), LIBRARY.get("E-010")) if i]
     used_expr: set[str] = set()
     used_micro: set[str] = set()
+    used_dlg: set[str] = set()
     rows: list[Performance] = []
+    cues: list[dict[str, Any]] = []
     chosen_ids: list[str] = []
     for idx, st in enumerate(stages):
         emo = _infer_emotion(st.beat, user_input, idx)
+        span = max(1, st.end_frame - st.start_frame + 1)
         for c in actors:
             key = f"{user_input[:80]}|{c.char_id}|{st.shot_id}|{emo}"
             expr = _pick_distinct(_ranked_pool(expr_pool, emo), key, used_expr, "expression")
             micro = _pick_distinct(_ranked_pool(micro_pool, emo), key, used_micro, "micro_expression")
             gaze = _pick_distinct(gaze_pool, key, set(), "gaze")
+            # 同一项目内尽量让 (角色, 阶段) 覆盖不同台词工艺，打满后允许复用
+            dlg = _pick_distinct(dialogue_pool, key, used_dlg, "dialogue")
+            if dlg is not None:
+                used_dlg.add(dlg.id)
             if expr:
                 used_expr.add(expr.id)
             if micro:
                 used_micro.add(micro.id)
-            ids = [i.id for i in (expr, micro, gaze) if i]
+            ids = [i.id for i in (expr, micro, gaze, dlg) if i]
             chosen_ids.extend(ids)
+
+            # 台词时间轴：起帧在阶段前 1/6 处（留入镜），止帧在阶段后 1/5 前（留气口）
+            # D-006 画外声先入须真实提前 6 帧：期望起帧至少距阶段首帧 6 帧，提前量才是 6
+            lead = 0
+            if dlg is not None and dlg.id != "D-005":
+                want = st.start_frame + max(1, span // 6)
+                if dlg.id == "D-006":
+                    want = st.start_frame + max(6, span // 6)
+                    cue_start = max(st.start_frame, want - 6)
+                    lead = want - cue_start
+                else:
+                    cue_start = want
+                s_frame, e_frame = want, want
+                e_frame = want + max(1, int(span * 0.55)) - 1
+                e_frame = min(e_frame, st.end_frame - max(1, span // 5))
+                if e_frame <= s_frame:
+                    s_frame = max(st.start_frame, min(want, st.end_frame - 1))
+                    e_frame = max(s_frame, st.end_frame - 1)
+                    cue_start = s_frame - lead if dlg.id == "D-006" else s_frame
+            else:
+                s_frame, e_frame, cue_start = 0, 0, 0
+            breath = (f"句尾气口 {max(1, span // 12)} 帧（句间留 0.5s）"
+                      if dlg is not None and dlg.id != "D-005" else
+                      "本阶段无台词，呼吸声承载，不配旁白" if dlg is not None else "")
+            if dlg is not None and dlg.id == "D-005":
+                line_text, lip_text = "（本阶段无台词，以视线/呼吸/手部动作承载）", "全程闭口，无口型"
+            elif dlg is not None:
+                # 台词文本内容程序不虚构：留可追溯填槽位 + 工艺约束，供 LLM/人工按约束填词
+                line_text = f"⟨待填台词：{dlg.label}｜{dlg.zh}⟩"
+                lip_text = "与语音逐字对齐，口型帧=语音帧，不提前不滞后"
+            else:
+                line_text, lip_text = "", "全程闭口，无口型"
             rows.append(Performance(
                 stage_id=st.shot_id, character_id=c.char_id, trigger=st.beat,
                 expression=expr.zh if expr else "按阶段情绪具体描述，禁止抽象词",
                 micro_expression=micro.zh if micro else "按角色情绪具体描述，禁止抽象词",
                 gaze=gaze.zh if gaze else "视线目标明确到具体对象，跨阶段不突变",
                 gesture=c.habit_gesture,
+                line=line_text, lip_sync=lip_text,
                 entry_state=f"{c.char_id}@{st.shot_id} 入镜：静止于画面三分线，朝向与上一阶段出镜方向一致",
                 exit_state=f"{c.char_id}@{st.shot_id} 出镜：保持同一朝向，不瞬移不闪现，交由下一段首帧承接",
                 expression_ids=ids,
+                dialogue_style=(f"{dlg.id} {dlg.label}：{dlg.zh}" if dlg is not None else ""),
+                speech_frames=[s_frame, e_frame] if (dlg is not None and dlg.id != "D-005") else [],
+                breath_after=breath,
             ))
-    return rows, chosen_ids
+            if dlg is not None:
+                cues.append({
+                    "stage_id": st.shot_id, "character_id": c.char_id,
+                    "dialogue_id": dlg.id, "style": dlg.label,
+                    "start_frame": cue_start,
+                    "end_frame": e_frame,
+                    "silent": dlg.id == "D-005",
+                    "lead_frames": lead,
+                })
+    return rows, chosen_ids, cues
 
 
 # 叙事功能 → 分镜调度（全局风格锁定，逐阶段镜头有因果变化）
@@ -262,13 +320,72 @@ class SpecOrchestrator:
         beat_list = plan["beats"]
         n = max(1, len(beat_list))
 
-        # M07 时间轴：阶段首尾相接（帧号连续，无重叠无空隙）
+        # M07 时间轴：先分配阶段时长（非均分），再建 Stage；首尾相接由程序校验
         stages: list[Stage] = []
-        for i, beat in enumerate(beat_list):
-            start = i * frames // n
-            end = ((i + 1) * frames // n) - 1 if i < n - 1 else frames - 1
-            stages.append(Stage(shot_id=f"s{i+1}", start_frame=start, end_frame=end,
-                                beat=str(beat), event_ids=[]))
+        beats = [str(b) for b in beat_list]
+        weights_plan = [0.0] * n
+        pre_fns = [_infer_shot_function(b, user_input, i, n) for i, b in enumerate(beats)]
+        for i, beat in enumerate(beats):
+            stages.append(Stage(shot_id=f"s{i+1}", start_frame=0, end_frame=0,
+                                beat=beat, event_ids=[],
+                                shot_function=pre_fns[i]))
+        # 先按功能权重算出每段帧数，再回迁到 Stage（顺序与语义解耦，避免循环依赖）
+        def _alloc_weights() -> list[float]:
+            base = {"establish": 0.85, "advance": 1.0, "turn": 1.15, "close": 1.1}
+            out = []
+            for idx, st in enumerate(stages):
+                fn = st.shot_function or ("establish" if idx == 0 else
+                                          "close" if idx == n - 1 else "advance")
+                w = base.get(fn, 1.0) * (1.0 + 0.10 * _stable_index(
+                    f"{user_input[:80]}|{st.shot_id}", 3))
+                if any(k in st.beat for k in ("转折", "冲突", "去世")): w *= 1.10
+                if any(k in st.beat for k in ("收束", "定格", "结尾")): w *= 1.05
+                if any(k in st.beat for k in ("建立", "开场", "交代")): w *= 0.95
+                out.append(max(0.5, w))
+            return out
+        min_frames = max(4, min(int(round(fps)), frames // max(1, n * 2)))
+        if n <= 1:
+            stages[0].start_frame, stages[0].end_frame = 0, frames - 1
+            stages[0].weight, stages[0].duration_reason = 1.0, f"单一阶段覆盖全片 {frames} 帧"
+        else:
+            ws = _alloc_weights()
+            total_w = sum(ws)
+            raw = [frames * w / total_w for w in ws]
+            alloc = [max(min_frames, int(round(x))) for x in raw]
+            diff = frames - sum(alloc)
+            attempts = 0
+            while diff != 0 and attempts < 4:
+                attempts += 1
+                order = sorted(range(n), key=lambda i: (-abs(raw[i] - alloc[i]), i))
+                moved = False
+                for i in order:
+                    if diff == 0:
+                        break
+                    step = 1 if diff > 0 else -1
+                    if alloc[i] <= max(1, min_frames // 2) and step < 0:
+                        continue
+                    alloc[i] += step
+                    diff -= step
+                    moved = True
+                if not moved:
+                    break
+            if sum(alloc) != frames:
+                alloc = [frames // n] * n
+                for i in range(frames - sum(alloc)):
+                    alloc[i % n] += 1
+            cursor = 0
+            hold_default = max(2, int(round(fps * 0.25)))
+            for i, (st, a) in enumerate(zip(stages, alloc)):
+                hold = hold_default if st.shot_function == "close" else 0
+                st.start_frame, st.end_frame = cursor, cursor + a - 1
+                st.hold_frames = hold
+                st.weight = round(a / frames, 4) if frames else 0.0
+                st.duration_reason = (
+                    f"功能={st.shot_function or 'n/a'} 帧数={a}/{frames} 占比={st.weight:.2%}"
+                    f"（下限 {min_frames} 帧，定格 {hold} 帧）"
+                )
+                cursor += a
+            stages[-1].end_frame = frames - 1
         events = [{"id": f"e{i+1}", "stage_id": st.shot_id, "action": st.beat}
                   for i, st in enumerate(stages)]
         shot_cue_ids = _build_shot_cues(stages, user_input)
@@ -326,7 +443,7 @@ class SpecOrchestrator:
         light_curve, perf_curve, audio_curve = curve(), curve(), curve()
 
         # 角色×阶段表演指纹：稳定哈希选候选，消除全角色共用同一微表情/占位句
-        performances, perf_craft_ids = _build_performances(stages, chars, user_input)
+        performances, perf_craft_ids, dialogue_cues = _build_performances(stages, chars, user_input)
 
         spec = ProductionSpec(
             project_id=project.id, title=project.title, brief=user_input[:500],
@@ -353,7 +470,11 @@ class SpecOrchestrator:
             transitions=TransitionSpec(changes=changes, overlap_frames=0),
             audio=AudioSpec(music_curve=audio_curve, beat_sync="与阶段边界对齐",
                             sfx_cues=[{"frame": c.anchor_frames[0], "cue": c.trigger}
-                                      for c in changes if c.anchor_frames]),
+                                      for c in changes if c.anchor_frames],
+                            ambient_bed=one("A-003", "跨段环境底噪连续，接缝处不重置、不静音"),
+                            ambient_continuous=True,
+                            dialogue_cues=dialogue_cues,
+                            loudness_target=""),
             negatives=NegativeSpec(pairs=pairs),
             acceptance=AcceptanceSpec(program_checks=REGISTRY.required_checks(),
                                       visual_checks=["身份一致", "无卡顿", "无融化"],

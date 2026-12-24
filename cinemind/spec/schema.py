@@ -77,6 +77,9 @@ class Stage(BaseModel):
     event_ids: list[str] = Field(default_factory=list)
     shot_function: str = ""                     # establish / advance / turn / close
     shot_cue: dict[str, Any] = Field(default_factory=dict)  # 逐阶段镜头与光位调度
+    weight: float = 1.0                         # 叙事权重（阶段时长分配依据，程序可重算）
+    hold_frames: int = 0                        # 本阶段至少保留的定格帧（收束/转折呼吸）
+    duration_reason: str = ""                   # 时长决策理由（可审计）
 
     @property
     def start_sec(self) -> float:
@@ -198,6 +201,9 @@ class Performance(BaseModel):
     entry_state: str = ""   # 入镜状态：位置/朝向/姿态，跨段连续
     exit_state: str = ""    # 出镜状态：位置/朝向/姿态，作为下段起点
     expression_ids: list[str] = Field(default_factory=list)  # 表演/微表情工艺项追溯
+    dialogue_style: str = ""   # 台词工艺（D-001 等）
+    speech_frames: list[int] = Field(default_factory=list)  # 本阶段说话区间 [起帧, 止帧]
+    breath_after: str = ""     # 句间气口说明（时长/位置）
 
 
 class PerformanceSpec(BaseModel):
@@ -218,6 +224,10 @@ class AudioSpec(BaseModel):
     music_curve: Curve = Field(default_factory=Curve)
     sfx_cues: list[dict[str, Any]] = Field(default_factory=list)
     beat_sync: str = ""
+    ambient_bed: str = ""              # 环境底噪/室内空气声连续性描述
+    ambient_continuous: bool = True    # 跨段底噪是否连续（接缝不重置/不静音）
+    dialogue_cues: list[dict[str, Any]] = Field(default_factory=list)  # 对白/旁白时间点
+    loudness_target: str = ""          # 响度目标（如 -14 LUFS，未测不虚构）
 
 
 class NegativeSpec(BaseModel):

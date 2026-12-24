@@ -298,7 +298,11 @@ const CHECK_LABELS = {
   completion_allowed:'受控完成方式', risk_double_write:'风险双写配对',
   curve_binding:'三曲线绑定', identity_lock:'身份锁定', style_lock:'风格锁定',
   craft_conflicts:'工艺冲突消解', params_capable:'模型能力兼容',
-  prompt_length:'提示词长度', module_registration:'模块注册合规'
+  prompt_length:'提示词长度', module_registration:'模块注册合规',
+  character_differentiation:'角色差异轴', performance_variety:'表演指纹多样性',
+  shot_grammar:'镜头语法受控', shot_variety:'镜头多样性',
+  stage_duration:'阶段时长分配', dialogue_binding:'台词与对白绑定',
+  ambient_continuity:'环境声连续性'
 };
 const checkName = (c) => {
   const raw = c.requirement || c.name || c.check || c.id || '未命名校验项';

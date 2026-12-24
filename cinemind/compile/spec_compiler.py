@@ -167,9 +167,13 @@ class SpecCompiler:
         out: list[str] = []
         for p in v.performances:
             head = f"[{p.character_id}@{p.stage_id}] " if p.character_id else f"[{p.stage_id}] "
+            speech = (f"帧{p.speech_frames[0]}-{p.speech_frames[-1]}"
+                      if len(p.speech_frames) >= 2 else "")
             out.append(head + " / ".join(self._lines([
                 ("触发", p.trigger), ("表情", p.expression), ("微表情", p.micro_expression),
                 ("视线", p.gaze), ("动作", p.gesture), ("台词", p.line), ("口型", p.lip_sync),
+                ("台词工艺", p.dialogue_style), ("说话帧", speech),
+                ("句尾气口", p.breath_after),
                 ("入镜状态", p.entry_state), ("出镜状态", p.exit_state),
             ])))
         c = v.emotion_curve
@@ -195,6 +199,18 @@ class SpecCompiler:
         c = v.music_curve
         out = [f"音乐曲线：{c.curve_id} [{c.start_frame},{c.end_frame}] {len(c.points)}点"]
         out.append(f"节拍同步：{v.beat_sync}")
+        if v.ambient_bed:
+            out.append(f"环境底噪：{v.ambient_bed}（跨段连续={'是' if v.ambient_continuous else '否'}）")
+        if v.loudness_target:
+            out.append(f"响度目标：{v.loudness_target}")
+        for cue in v.dialogue_cues:
+            if cue.get("silent"):
+                out.append(f"[对白] 阶段={cue.get('stage_id','')} 角色={cue.get('character_id','')} "
+                           f"工艺={cue.get('dialogue_id','')} 无台词（沉默承载）")
+                continue
+            out.append(f"[对白] 阶段={cue.get('stage_id','')} 角色={cue.get('character_id','')} "
+                       f"帧={cue.get('start_frame','')}-{cue.get('end_frame','')} "
+                       f"工艺={cue.get('dialogue_id','')} {cue.get('style','')}")
         for cue in v.sfx_cues:
             out.append(f"[sfx] 帧={cue.get('frame','')} {cue.get('cue','')}")
         return out

@@ -372,6 +372,125 @@ class SpecAuditor:
         self._add(checks, "abstract_word_detection", abstract["status"] == "PASS",
                   abstract["detail"], f"hits={abstract['hits']}", "M02,M04,M05,M06,M08")
 
+        # 10h. 阶段时长分配（非均分 + 帧数守恒 + 收束定格 + 理由可审计）
+        dur_issues: list[str] = []
+        if not stages_all:
+            dur_issues.append("时间轴无阶段，无法判定时长分配")
+        else:
+            total = sum(st.end_frame - st.start_frame + 1 for st in stages_all)
+            expect = spec.params.frames if spec.params else 0
+            if expect and total != expect:
+                dur_issues.append(f"阶段帧数合计 {total} != 总帧数 {expect}")
+            if stages_all[-1].end_frame >= expect > 0:
+                dur_issues.append(f"末帧 {stages_all[-1].end_frame} 越过总帧数-1 {expect - 1}")
+            spans = [st.end_frame - st.start_frame + 1 for st in stages_all]
+            if any(x <= 0 for x in spans):
+                dur_issues.append("存在空阶段（时长 ≤0 帧）")
+            for st in stages_all:
+                if not str(st.duration_reason or "").strip():
+                    dur_issues.append(f"{st.shot_id} 缺时长理由")
+                if f"{st.end_frame - st.start_frame + 1}/{expect}" not in str(st.duration_reason or ""):
+                    dur_issues.append(f"{st.shot_id} 时长理由与帧号不一致")
+            if len(stages_all) >= 2:
+                if len(set(st.weight for st in stages_all)) == 1 and all(st.weight == 1.0 for st in stages_all):
+                    dur_issues.append("所有阶段权重均为 1.0（退化为均分）")
+                if len(set(spans)) == 1 and expect >= len(stages_all) * 24:
+                    dur_issues.append("各阶段帧数完全相同（未按叙事功能分配）")
+                if max(spans) <= min(spans):
+                    dur_issues.append("阶段时长无长短差异")
+                if not any(st.hold_frames > 0 for st in stages_all):
+                    dur_issues.append("收束阶段缺定格帧（hold_frames=0）")
+        self._add(checks, "stage_duration", not dur_issues,
+                  "；".join(dur_issues) or
+                  f"{len(stages_all)} 段按功能分配：" + ",".join(
+                      f"{st.shot_id}={st.end_frame - st.start_frame + 1}f" for st in stages_all),
+                  f"fps={spec.params.fps if spec.params else None},frames={expect}", "M07")
+
+        # 10i. 台词与对白绑定（每段有台词工艺；说话帧与阶段对齐；声画/口型不自相矛盾）
+        dlg_issues: list[str] = []
+        rows_all_p = spec.performance.performances if spec.performance else []
+        if not rows_all_p:
+            dlg_issues.append("无表演行，无法判定台词绑定")
+        stage_by_id = {st.shot_id: st for st in stages_all}
+        seen_dlg: set[str] = set()
+        for row in rows_all_p:
+            dstyle = str(row.dialogue_style or "").strip()
+            if not dstyle:
+                dlg_issues.append(f"{row.stage_id}.{row.character_id} 缺台词工艺")
+                continue
+            did = dstyle.split()[0]
+            if LIBRARY.get(did) is None or LIBRARY.get(did).domain != "dialogue":
+                dlg_issues.append(f"{row.stage_id}.{row.character_id} 未知台词工艺 {did}")
+                continue
+            seen_dlg.add(did)
+            silent = did == "D-005"
+            sf = list(row.speech_frames)
+            st = stage_by_id.get(row.stage_id)
+            if silent:
+                if sf:
+                    dlg_issues.append(f"{row.stage_id}.{row.character_id} 沉默阶段仍写说话帧 {sf}")
+                if "闭口" not in str(row.lip_sync or "") and "无口型" not in str(row.lip_sync or ""):
+                    dlg_issues.append(f"{row.stage_id}.{row.character_id} 沉默阶段口型未声明闭合")
+            else:
+                if len(sf) < 2 or sf[0] >= sf[1]:
+                    dlg_issues.append(f"{row.stage_id}.{row.character_id} 说话帧非法：{sf}")
+                elif st is not None:
+                    if sf[0] < st.start_frame or sf[1] > st.end_frame:
+                        dlg_issues.append(
+                            f"{row.stage_id}.{row.character_id} 说话帧 {sf} 越出阶段 {st.start_frame}-{st.end_frame}")
+                if not str(row.line or "").strip():
+                    dlg_issues.append(f"{row.stage_id}.{row.character_id} 有说话帧但无台词")
+                if not str(row.breath_after or "").strip():
+                    dlg_issues.append(f"{row.stage_id}.{row.character_id} 缺句尾气口说明")
+        if rows_all_p and not seen_dlg:
+            dlg_issues.append("全片无任何台词工艺（可能丢失对白）")
+        # M10 对白时间点与表演行同源一致
+        cue_map = {(c.get("stage_id"), c.get("character_id")): c
+                   for c in (spec.audio.dialogue_cues if spec.audio else [])}
+        if rows_all_p and spec.audio:
+            for row in rows_all_p:
+                row_style = str(row.dialogue_style or "").strip()
+                if not row_style:
+                    continue
+                did = row_style.split()[0]
+                cue = cue_map.get((row.stage_id, row.character_id))
+                if cue is None:
+                    dlg_issues.append(f"{row.stage_id}.{row.character_id} 台词未落入 M10 对白时间点")
+                    continue
+                if str(cue.get("dialogue_id")) != did:
+                    dlg_issues.append(f"{row.stage_id}.{row.character_id} M10 工艺与 M08 不一致")
+                if did != "D-005" and cue.get("start_frame") is not None and row.speech_frames:
+                    if int(cue["start_frame"]) > int(row.speech_frames[0]) and int(cue.get("lead_frames", 0)) == 0:
+                        dlg_issues.append(f"{row.stage_id}.{row.character_id} M10 起帧晚于说话帧")
+                    if int(cue.get("end_frame", -1)) != int(row.speech_frames[-1]):
+                        dlg_issues.append(f"{row.stage_id}.{row.character_id} M10 止帧与 M08 不一致")
+                if did == "D-006" and int(cue.get("lead_frames", 0)) != 6:
+                    dlg_issues.append(f"{row.stage_id}.{row.character_id} 画外声先入提前量不足 6 帧")
+        self._add(checks, "dialogue_binding", not dlg_issues,
+                  "；".join(dlg_issues) or
+                  f"{len(rows_all_p)} 行台词工艺齐全，覆盖 {len(seen_dlg)} 种工艺，帧号与阶段对齐",
+                  f"dialogue_cues={len(spec.audio.dialogue_cues) if spec.audio else 0}", "M08,M10")
+
+        # 10j. 环境底噪连续性（跨段不重置/不静音）
+        amb_issues: list[str] = []
+        if spec.audio is None:
+            amb_issues.append("M10 缺失")
+        else:
+            if not str(spec.audio.ambient_bed or "").strip():
+                amb_issues.append("缺环境底噪描述（接缝易静音/重置）")
+            if not spec.audio.ambient_continuous:
+                amb_issues.append("ambient_continuous=False（接缝会断开）")
+            if not spec.audio.dialogue_cues:
+                amb_issues.append("无对白时间点（对白/旁白时间轴缺失）")
+            for cue in spec.audio.dialogue_cues:
+                if not cue.get("silent") and cue.get("start_frame", 0) > cue.get("end_frame", 0):
+                    amb_issues.append(f"{cue.get('stage_id')} 对白起止帧倒置")
+                if not str(cue.get("dialogue_id", "")).strip():
+                    amb_issues.append(f"{cue.get('stage_id')} 对白缺工艺追溯")
+        self._add(checks, "ambient_continuity", not amb_issues,
+                  "；".join(amb_issues) or "环境底噪跨段连续，对白时间点齐全且带工艺追溯",
+                  str(spec.audio.ambient_bed if spec.audio else ""), "M10")
+
         # 11. 工艺项冲突消解（若规格携带 craft_ids）
         if craft_ids:
             res = LIBRARY.resolve(list(craft_ids))
