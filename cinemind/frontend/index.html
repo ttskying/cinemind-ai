@@ -2904,8 +2904,19 @@ function memoryList(entries, q) {
   return frag;
 }
 function settleObsidianMsg(r, verb) {
-  if (r.status === 'UNKNOWN') return `未配置（UNKNOWN）：${r.reason || `未配置 Obsidian 库（CINEMIND_OBSIDIAN_VAULT），无法${verb}`}。在 .env 配置该项后重启服务。`;
-  return `${verb}完成：${r.imported ?? r.exported ?? r.count ?? '—'} 条`;
+  if (r.status === 'UNKNOWN') {
+    // 已配置但库内无可导入内容 / 同步目录不存在时，不再误报「未配置 .env」
+    if (r.reason && !/未配置/.test(r.reason)) return `未完成（UNKNOWN）：${r.reason}。`;
+    return `未配置（UNKNOWN）：${r.reason || `未配置 Obsidian 库（CINEMIND_OBSIDIAN_VAULT），无法${verb}`}。在 .env 配置该项后重启服务。`;
+  }
+  const n = typeof r.imported === 'number' ? r.imported
+    : typeof r.count === 'number' ? r.count
+    : Array.isArray(r.imported) ? r.imported.length
+    : Array.isArray(r.written) ? r.written.length
+    : Array.isArray(r.exported) ? r.exported.length : null;
+  if (n === null) return `${verb}完成`;
+  if (n === 0 && verb === '拉取') return `${verb}完成：0 条（CineMind-Sync/ 里暂无 .md 笔记）`;
+  return `${verb}完成：${n} 条`;
 }
 function openBrainAddForm() {
   const layer = selectInput(MEM_LAYERS, { 'aria-label':'记忆层' });

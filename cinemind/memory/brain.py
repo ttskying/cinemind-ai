@@ -244,8 +244,10 @@ class DirectorBrain:
             ), save=False)
             imported.append(e.id)
         self.save()
-        return {"status": "PASS" if imported else "UNKNOWN", "vault": str(vault),
-                "imported": imported}
+        if not imported:
+            return {"status": "UNKNOWN", "vault": str(vault), "imported": imported,
+                    "reason": "库已连接，但未找到可导入文件（需要库根目录的 SOUL.md、MEMORY.md 或 个人分身/*.md）"}
+        return {"status": "PASS", "vault": str(vault), "imported": imported}
 
     def export_obsidian(self, vault_path: Path | str | None = None) -> dict[str, Any]:
         """显式导出到总库 CineMind-Sync/，默认不自动写外部目录。"""

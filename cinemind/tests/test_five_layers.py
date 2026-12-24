@@ -47,6 +47,10 @@ def test_l1_brain_layers_search_and_fact_boundary(tmp_path: Path):
     assert e.id in reopened.entries
     # 未配置 Obsidian 时不虚构同步
     assert reopened.import_obsidian(vault_path=tmp_path / "missing")["status"] == "UNKNOWN"
+    # 库已配置但为空：仍 UNKNOWN，但原因必须是「未找到可导入文件」而非「未配置」
+    empty_vault = tmp_path / "empty_vault"; empty_vault.mkdir()
+    r_empty = reopened.import_obsidian(vault_path=empty_vault)
+    assert r_empty["status"] == "UNKNOWN" and "未找到" in r_empty["reason"]
 
 
 def test_l2_flow_dispatch_and_checklist_resume(tmp_path: Path):
