@@ -1049,7 +1049,22 @@ const checkName = (c) => {
   const raw = c.requirement || c.name || c.check || c.id || '未命名校验项';
   return { raw:String(raw), label:CHECK_LABELS[raw] || '' };
 };
-const checkEvidence = (c) => c.evidence || c.detail || c.note || '';
+// 证据展示：L1 检查的 detail 是给人看的结论，evidence 是结构化证据（常为 {}），
+// 优先展示 detail / note，二者皆空时才把非空 evidence 序列化，避免出现 [object Object]
+const checkEvidence = (c) => {
+  if (!c) return '';
+  const asText = (v) => {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'string') return v.trim();
+    if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+    if (typeof v === 'object') {
+      if (!Object.keys(v).length) return '';
+      try { return JSON.stringify(v); } catch (_) { return ''; }
+    }
+    return '';
+  };
+  return asText(c.detail) || asText(c.note) || asText(c.evidence) || '';
+};
 const checkSrc = (c) => c.source || c.layer || '';
 const checkStatus = (c) => (['PASS','FAIL','RISK','UNKNOWN'].includes(c.status) ? c.status : 'UNKNOWN');
 function checkItemEl(c, opts = {}) {
@@ -1661,6 +1676,7 @@ async function loadProjects() {
 }
 
 /* ================= 选择项目 ================= */
+let projectLoadToken = 0;
 async function selectProject(id, opts = {}) {
   if (!id) return;
   if (S.busy && id !== S.currentId) {
@@ -1683,8 +1699,12 @@ async function selectProject(id, opts = {}) {
   try { localStorage.setItem('cm.lastProject', id); } catch (_) {}
   $('chatTitle').textContent = '正在载入项目…';
   $('chatSub').textContent = '';
+  const loadToken = ++projectLoadToken;
   try {
+    const gateToken = ++gateRestoreToken;
     const p = await api('/api/projects/' + encodeURIComponent(id));
+    // 快速连点两个项目时，丢弃先发后到的旧响应，避免面板与 currentId 错位
+    if (loadToken !== projectLoadToken || S.currentId !== id) return;
     S.project = p;
     $('chatTitle').textContent = p.title || '未命名项目';
     $('chatSub').textContent = `${p.id} · ${p.brief && p.brief.duration ? p.brief.duration + 's' : '未设定时长'}`;
@@ -1709,10 +1729,13 @@ async function selectProject(id, opts = {}) {
     if (!opts.keepTab) renderPanel();
     renderProjects();
     applyTabCounts();
+    // 本地会话缓存为空（清缓存 / 换浏览器 / 历史项目）时，按当前项目事实自动跑一次 L1 重新校验，避免门禁页空白
+    if (!S.lastDelivery) restoreGateFromFacts(id, gateToken);
     if (S.specDirty && draft) {
       try { runLint(draft, false, JSON.parse(draft)); } catch (_) {}
     }
   } catch (e) {
+    if (loadToken !== projectLoadToken || S.currentId !== id) return;
     $('chatTitle').textContent = '项目载入失败';
     $('chatSub').textContent = '';
     clear($('messages'));
@@ -1732,6 +1755,34 @@ function deriveDeliveryFromProject(p) {
     }
   }
   return null;
+}
+/* 门禁空态自动重建：只用项目事实构造最小候选跑 L1 程序校验（无 LLM），文案如实标注来源 */
+let gateRestoreToken = 0;
+function minimalCandidate(p) {
+  return {
+    id:'candidate_min', text:'', shots:[], events:[],
+    facts:(p.facts || []).map(f => ({ subject:f.subject, value:f.value, type:f.type, locked:!!f.locked })),
+    state_changes:[], role_refs:{}, params:{}, modification_targets:[]
+  };
+}
+async function restoreGateFromFacts(id, token) {
+  if (!id || !S.project || S.project.id !== id) return;
+  try {
+    const r = await post('/api/projects/' + encodeURIComponent(id) + '/validate', { candidate: minimalCandidate(S.project) });
+    // 已切换项目或期间收到真实交付：丢弃旧响应，不覆盖新状态
+    if (token !== gateRestoreToken || S.currentId !== id) return;
+    if (S.lastDelivery && (S.lastDelivery.report?.checks || []).length) return;
+    const checks = r.checks || [];
+    if (!checks.length) return;
+    S.lastDelivery = {
+      report:{ checks },
+      honest_note:'本地会话缓存为空，已按当前项目事实自动重新校验（L1 程序校验，无 LLM 调用）；缺少分镜/事件结构的项如实记为 UNKNOWN。'
+    };
+    renderPanel();
+    announce(`已按项目事实重新校验，共 ${checks.length} 项`);
+  } catch (_) {
+    // 自动重建失败不打扰用户：保持空态与「⟳ 重新校验」按钮可手动重试
+  }
 }
 
 /* ================= 项目操作 ================= */
@@ -2679,14 +2730,12 @@ function setFormErr(body, msg) {
 
 /* 重新校验 / 分流 / 长视频 */
 async function revalidate() {
-  const p = S.project;
-  const candidate = {
-    id:'candidate_min', text:'', shots:[], events:[],
-    facts:(p.facts || []).map(f => ({ subject:f.subject, value:f.value, type:f.type, locked:!!f.locked })),
-    state_changes:[], role_refs:{}, params:{}, modification_targets:[]
-  };
+  const p = S.project, pid = S.currentId;
+  if (!p || !pid) return;
+  const candidate = minimalCandidate(p);
   try {
-    const r = await post('/api/projects/' + encodeURIComponent(S.currentId) + '/validate', { candidate });
+    const r = await post('/api/projects/' + encodeURIComponent(pid) + '/validate', { candidate });
+    if (S.currentId !== pid || S.project?.id !== pid) return;
     const checks = r.checks || [];
     if (!S.lastDelivery) S.lastDelivery = {};
     S.lastDelivery.report = { checks };
@@ -2694,6 +2743,7 @@ async function revalidate() {
     renderPanel();
     announce(`重新校验完成，共 ${checks.length} 项`);
   } catch (e) {
+    if (S.currentId !== pid) return;
     if (e.status === 400) {
       const raw = `重新校验失败：${e.message}`;
       toast('无法构造校验候选', '无法构造校验候选（缺少分镜/事件结构），本次记为 UNKNOWN。', 'error');
