@@ -276,25 +276,55 @@ select.field,select.select{appearance:none;-webkit-appearance:none;padding:0 30p
 .bubble{background:var(--bg-1);border:1px solid var(--line-1);border-radius:4px 12px 12px 12px;padding:16px 18px;
   min-width:0;max-width:100%}
 .bubble.is-error{box-shadow:inset 2px 0 0 var(--fail);background:var(--bg-2);border-color:var(--fail-line)}
-.bubble .seg{margin:0 0 10px}
-.bubble .seg:last-child{margin-bottom:0}
-.bubble p{font-size:var(--fs-13);line-height:var(--lh-body);color:var(--ink-2);margin:0 0 6px}
-.bubble p:last-child{margin-bottom:0}
-.bubble ul{padding-left:18px;margin:5px 0;color:var(--ink-2);font-size:var(--fs-13);line-height:var(--lh-body)}
-.bubble li{margin:2px 0}
-.bubble code{font-family:var(--font-mono);font-size:var(--fs-12);background:var(--bg-3);padding:1px 5px;
-  border-radius:var(--r-1);color:var(--ink-1)}
-.bubble b{color:var(--ink-1);font-weight:600}
-.bubble-body.clamp{max-height:calc(1.75em * 12);overflow:hidden;position:relative}
-.bubble-body.clamp::after{content:"";position:absolute;left:0;right:0;bottom:0;height:48px;
+.bubble.is-error p{font-size:var(--fs-13);line-height:var(--lh-body);color:var(--ink-2);margin:0 0 6px;word-break:break-word}
+.bubble.is-error p:last-child{margin-bottom:0}
+/* —— 气泡正文：Markdown 子集排版 —— */
+.bubble-body{font-size:var(--fs-13);line-height:var(--lh-body);color:var(--ink-2);min-width:0;overflow-wrap:break-word;word-break:break-word}
+.bubble-body > :first-child{margin-top:0}
+.bubble-body > :last-child{margin-bottom:0}
+.bubble-body.clamp{max-height:300px;overflow:hidden;position:relative}
+.bubble-body.clamp::after{content:"";position:absolute;left:0;right:0;bottom:0;height:56px;pointer-events:none;
   background:linear-gradient(180deg,transparent,var(--bg-1))}
+.bubble-body strong{color:var(--ink-1);font-weight:600}
+.bubble-body em{font-style:italic;color:var(--ink-2)}
+.bubble-body del{color:var(--ink-3)}
+.md-p{margin:0 0 10px;font-size:var(--fs-13);line-height:var(--lh-body);color:var(--ink-2);overflow-wrap:break-word;word-break:break-word}
+.md-p:last-child{margin-bottom:0}
+.md-p--empty{color:var(--ink-3)}
+.md-h{margin:18px 0 8px;color:var(--ink-1);font-weight:600;line-height:1.45;letter-spacing:.01em;overflow-wrap:break-word}
+.md-h1{font-size:var(--fs-18);line-height:1.35}
+.md-h2{font-size:var(--fs-16);padding-left:9px;border-left:3px solid var(--accent-500)}
+.md-h3{font-size:var(--fs-14);color:var(--accent-300)}
+.md-h4{font-size:var(--fs-13);color:var(--ink-1)}
+.md-list{margin:0 0 10px;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.bubble-body ul.md-list{list-style:disc}
+.bubble-body ol.md-list{list-style:decimal}
+.md-li{font-size:var(--fs-13);line-height:var(--lh-body);color:var(--ink-2);padding-left:2px;overflow-wrap:break-word;word-break:break-word}
+.md-li::marker{color:var(--ink-3);font-family:var(--font-mono);font-size:var(--fs-12)}
+.bubble-body .md-li .md-list{margin:4px 0 0}
+.md-li--task{list-style:none;margin-left:-20px}
+.md-task{font-family:var(--font-mono);color:var(--accent-300);margin-right:4px}
+.md-quote{margin:0 0 10px;padding:8px 12px;border-left:2px solid var(--line-3);background:var(--bg-2);border-radius:0 var(--r-1) var(--r-1) 0}
+.md-quote > :last-child{margin-bottom:0}
+.md-quote .md-p{color:var(--ink-2)}
+.md-hr{border:none;border-top:1px dashed var(--line-2);margin:14px 0}
+.bubble-body code.md-code{font-family:var(--font-mono);font-size:var(--fs-12);background:var(--bg-3);padding:1px 5px;
+  border-radius:var(--r-1);color:var(--ink-1);border:1px solid var(--line-1);white-space:break-spaces}
+.md-codeblock{margin:0 0 10px;border:1px solid var(--line-1);border-radius:var(--r-2);background:var(--bg-inset);overflow:hidden}
+.md-lang{display:block;padding:4px 12px;border-bottom:1px solid var(--line-1);font-family:var(--font-mono);
+  font-size:var(--fs-10);color:var(--ink-3);letter-spacing:var(--ls-label);text-transform:uppercase}
+.md-pre{margin:0;padding:10px 12px;overflow-x:auto;font-family:var(--font-mono);font-size:var(--fs-12);
+  line-height:var(--lh-code);color:var(--ink-1);tab-size:2}
+.md-pre code{font:inherit;background:none;padding:0;border:none;color:inherit;white-space:pre}
+.md-table-wrap{margin:0 0 10px;overflow-x:auto;border:1px solid var(--line-1);border-radius:var(--r-2);background:var(--bg-2)}
+.md-table{border-collapse:collapse;width:100%;font-size:var(--fs-12);line-height:1.55}
+.md-table th,.md-table td{padding:6px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-1);color:var(--ink-2)}
+.md-table th{background:var(--bg-3);color:var(--ink-1);font-weight:600;white-space:nowrap}
+.md-table tr:last-child td{border-bottom:none}
+.md-a{color:var(--info-500);text-decoration:underline;text-underline-offset:2px}
+.md-a:hover{color:var(--accent-300)}
 .bubble-more{margin-top:6px}
-.seg{margin:0 0 10px;border:1px solid var(--line-1);border-radius:var(--r-2);overflow:hidden;background:var(--bg-2)}
-.seg-h{padding:8px 12px;background:rgba(247,155,87,.06);border-bottom:1px solid var(--line-1);
-  color:var(--accent-300);font-size:var(--fs-12);font-weight:600;letter-spacing:.3px}
-.seg-b{padding:10px 14px;font-size:var(--fs-13);line-height:1.7;color:var(--ink-2)}
-.seg-b p{margin:0 0 6px}
-.seg-b p:last-child{margin-bottom:0}
+.bubble-more[hidden]{display:none}
 .honest{margin-top:10px;padding:8px 11px;border-left:2px solid var(--accent-500);background:var(--accent-tint);
   color:var(--ink-2);font-size:var(--fs-11);line-height:1.6}
 .verdict-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:center}
@@ -1060,39 +1090,218 @@ function checksHtml(checks) {
   return det;
 }
 
-/* ================= 文本渲染（【章节】/ 列表 / 行内格式） ================= */
-const inlineFmt = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-function bodyHtml(lines) {
-  let html = '', list = [];
-  const flush = () => { if (list.length) { html += `<ul>${list.map(x => `<li>${inlineFmt(x)}</li>`).join('')}</ul>`; list = []; } };
-  for (const line of lines) {
-    const t = line.trim();
-    if (!t) { flush(); continue; }
-    const m = t.match(/^[-*]\s+(.+)$/) || t.match(/^\d+[.、]\s*(.+)$/);
-    if (m) { list.push(m[1]); continue; }
-    flush(); html += `<p>${inlineFmt(t)}</p>`;
+/* ================= 文本渲染：Markdown 子集 → 结构化 DOM 字符串 =================
+   支持：标题（# / 【章节】 / 一、 / 第X阶段 / 整行粗体）、段落（软换行 <br>）、
+   有序/无序/嵌套/任务列表、围栏代码块、行内代码、粗体/斜体/删除线、链接（仅 http/https）、
+   表格、引用、分隔线。所有文本先 esc() 再拼装，禁止注入原始 HTML。 */
+function inlineMd(s) {
+  const codes = [];
+  let t = esc(String(s === null || s === undefined ? '' : s));
+  // 行内代码先占位，避免内部 * _ ~ 被二次格式化
+  t = t.replace(/`([^`\n]+)`/g, (m, c) => { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+  // 链接：只放行 http/https，拒绝 javascript: / data: 等协议
+  t = t.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    (m, txt, url) => `<a class="md-a" href="${url}" target="_blank" rel="noopener noreferrer">${txt}</a>`);
+  t = t.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_\n]+?)__/g, '<strong>$1</strong>')
+    .replace(/~~([^~\n]+?)~~/g, '<del>$1</del>')
+    .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>');
+  t = t.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code class="md-code">${codes[+i]}</code>`);
+  return t;
+}
+const inlineFmt = inlineMd;
+function mdHeading(t) {
+  let m = t.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
+  if (m) return { level: Math.min(6, m[1].length), text: m[2] };
+  if (/^【[^【】]{1,48}】$/.test(t)) return { level: 2, text: t.replace(/^【\s*|\s*】$/g, '') };
+  if (/^第[一二三四五六七八九十百\d]+(?:阶段|部分|幕|章|节|场)[｜|：:、\s]?/.test(t) && t.length <= 48 && !/[。；，,;]$/.test(t)) {
+    return { level: 3, text: t };
   }
-  flush(); return html;
+  m = t.match(/^[一二三四五六七八九十]+[、.．]\s*(.+)$/);
+  if (m && t.length <= 40 && !/[。；，,;]$/.test(t)) return { level: 3, text: t };
+  m = t.match(/^[①②③④⑤⑥⑦⑧⑨⑩]\s*([^①②③④⑤⑥⑦⑧⑨⑩。；，,;]{1,24})$/);
+  if (m) return { level: 4, text: m[1] };
+  m = t.match(/^\*\*([^*\n]{1,40})\*\*[：:]?$/);
+  if (m) return { level: 4, text: m[1].replace(/^【\s*|\s*】$/g, '') };
+  return null;
+}
+function mdListMatch(raw) {
+  const line = raw.replace(/\s+$/, '');
+  let m = line.match(/^(\s*)([-*+•])\s+(.+)$/);
+  if (m) return { indent: m[1].replace(/\t/g, '  ').length, ordered: false, text: m[3] };
+  m = line.match(/^(\s*)(\d{1,3})(?:[.)）]\s+|、\s*)(.+)$/);
+  if (m) return { indent: m[1].replace(/\t/g, '  ').length, ordered: true, text: m[3], num: parseInt(m[2], 10) };
+  return null;
+}
+function mdTableSep(line) {
+  return line.includes('|') && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(line);
+}
+function mdSplitRow(line) {
+  let s = line.trim();
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|')) s = s.slice(0, -1);
+  return s.split('|').map(x => x.trim());
+}
+function mdSerList(list) {
+  const tag = list.ordered ? 'ol' : 'ul';
+  const start = list.ordered && list.start && list.start !== 1 ? ` start="${list.start}"` : '';
+  let h = `<${tag} class="md-list"${start}>`;
+  for (const it of list.items) {
+    let raw = it.lines.join('\n');
+    let task = null;
+    const tm = raw.match(/^\[( |x|X)\]\s+([\s\S]+)$/);
+    if (tm) { task = tm[1].toLowerCase() === 'x'; raw = tm[2]; }
+    const body = task === null ? inlineMd(raw).replace(/\n/g, '<br>')
+      : `<span class="md-task" aria-hidden="true">${task ? '☑' : '☐'}</span>${inlineMd(raw).replace(/\n/g, '<br>')}`;
+    h += `<li class="md-li${task === null ? '' : ' md-li--task'}">${body}${it.sub ? mdSerList(it.sub) : ''}</li>`;
+  }
+  return h + `</${tag}>`;
+}
+function mdParseList(lines, start) {
+  const n = lines.length;
+  const lists = [];
+  const stack = []; // 打开的列表节点栈 { indent, ordered, items, start }
+  let i = start, lastItem = null;
+  while (i < n) {
+    const raw = lines[i];
+    const lm = mdListMatch(raw);
+    if (!lm) {
+      const t = raw.trim();
+      if (t && lastItem && /^\s+/.test(raw) && !mdHeading(t) && !/^>\s?/.test(t) &&
+          !/^(-{3,}|\*{3,}|_{3,})$/.test(t) && !/^(`{3,}|~{3,})/.test(t) && !/^\s*\|.*\|/.test(raw)) {
+        lastItem.lines.push(t); i++; continue;
+      }
+      break;
+    }
+    const indent = lm.indent;
+    while (stack.length && (indent < stack[stack.length - 1].indent ||
+           (indent === stack[stack.length - 1].indent && lm.ordered !== stack[stack.length - 1].ordered))) {
+      stack.pop();
+    }
+    let cur = stack[stack.length - 1];
+    if (!cur || cur.indent < indent) {
+      const node = { indent, ordered: lm.ordered, items: [], start: lm.ordered ? lm.num : undefined };
+      if (cur) {
+        if (!cur.items.length) {
+          // 父列表下直接出现更深缩进：补一个空父项，保证嵌套列表有合法宿主
+          cur.items.push({ lines: [], sub: null });
+        }
+        cur.items[cur.items.length - 1].sub = node;
+      } else {
+        lists.push(node);
+      }
+      stack.push(node);
+      cur = node;
+    }
+    const item = { lines: [lm.text], sub: null };
+    cur.items.push(item);
+    lastItem = item;
+    i++;
+  }
+  return { html: lists.map(mdSerList).join(''), next: i };
+}
+function mdRenderBlocks(lines) {
+  const out = [];
+  const n = lines.length;
+  let i = 0;
+  while (i < n) {
+    const raw = lines[i];
+    const t = raw.trim();
+    if (!t) { i++; continue; }
+
+    // 围栏代码块
+    let m = t.match(/^(`{3,}|~{3,})\s*([\w#+.-]*)\s*$/);
+    if (m) {
+      const ch = m[1][0];
+      const closeRe = new RegExp('^\\s*' + (ch === '`' ? '`' : '~') + '{3,}\\s*$');
+      const lang = (m[2] || '').toLowerCase();
+      const buf = []; i++;
+      while (i < n && !closeRe.test(lines[i])) { buf.push(lines[i]); i++; }
+      if (i < n) i++;
+      const label = lang ? `<span class="md-lang">${esc(lang)}</span>` : '';
+      out.push(`<div class="md-codeblock">${label}<pre class="md-pre"><code>${esc(buf.join('\n'))}</code></pre></div>`);
+      continue;
+    }
+
+    // 标题
+    const h = mdHeading(t);
+    if (h) {
+      const lv = Math.min(4, Math.max(1, h.level));
+      out.push(`<div class="md-h md-h${lv}" role="heading" aria-level="${lv}">${inlineMd(h.text)}</div>`);
+      i++; continue;
+    }
+
+    // 分隔线
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(t)) { out.push('<hr class="md-hr">'); i++; continue; }
+
+    // 引用（内部递归渲染）
+    if (/^>\s?/.test(t)) {
+      const buf = [];
+      while (i < n && /^\s*>\s?/.test(lines[i])) { buf.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+      out.push(`<blockquote class="md-quote">${mdRenderBlocks(buf)}</blockquote>`);
+      continue;
+    }
+
+    // 表格：表头行含 |，下一行为含 | 的分隔行
+    if (t.includes('|') && i + 1 < n && mdTableSep(lines[i + 1])) {
+      const head = mdSplitRow(t);
+      const seps = mdSplitRow(lines[i + 1]);
+      if (head.length && head.length === seps.length) {
+        const aligns = seps.map(c => /^:-+:$/.test(c) ? 'center' : /-+:$/.test(c) ? 'right' : /^:-+/.test(c) ? 'left' : '');
+        const rows = [];
+        i += 2;
+        while (i < n) {
+          const rt = lines[i].trim();
+          if (!rt || !rt.includes('|')) break;
+          rows.push(mdSplitRow(rt)); i++;
+        }
+        const cell = (c, idx, tag) => `<${tag}${aligns[idx] ? ` style="text-align:${aligns[idx]}"` : ''}>${inlineMd(c)}</${tag}>`;
+        let html = '<div class="md-table-wrap"><table class="md-table"><thead><tr>';
+        head.forEach((c, idx) => { html += cell(c, idx, 'th'); });
+        html += '</tr></thead><tbody>';
+        for (const r of rows) {
+          html += '<tr>';
+          for (let c = 0; c < head.length; c++) html += cell(r[c] === undefined ? '' : r[c], c, 'td');
+          html += '</tr>';
+        }
+        html += '</tbody></table></div>';
+        out.push(html); continue;
+      }
+    }
+
+    // 列表
+    if (mdListMatch(raw)) {
+      const res = mdParseList(lines, i);
+      if (res.html) out.push(res.html);
+      i = res.next; continue;
+    }
+
+    // 段落：连续普通行合并，保留软换行
+    const para = [t];
+    i++;
+    while (i < n) {
+      const l = lines[i], tt = l.trim();
+      if (!tt) break;
+      if (/^(`{3,}|~{3,})/.test(tt)) break;
+      if (mdHeading(tt)) break;
+      if (/^(-{3,}|\*{3,}|_{3,})$/.test(tt)) break;
+      if (/^>\s?/.test(tt)) break;
+      if (mdListMatch(l)) break;
+      if (tt.includes('|') && i + 1 < n && mdTableSep(lines[i + 1])) break;
+      para.push(tt); i++;
+    }
+    out.push(`<p class="md-p">${para.map(inlineMd).join('<br>')}</p>`);
+  }
+  return out.join('');
 }
 function mdHtml(text) {
-  const raw = String(text || '').replace(/\r\n/g, '\n');
-  const lines = raw.split('\n');
-  const isHead = (s) => /^【.+】$/.test(s) || /^第[一二三四五六七八九十\d]+阶段/.test(s) || /^#{1,3}\s+/.test(s);
-  const segs = []; let cur = null, buf = [];
-  const flushSeg = () => {
-    if (cur === null) return;
-    segs.push(`<section class="seg"><div class="seg-h">${inlineFmt(cur)}</div><div class="seg-b">${bodyHtml(buf)}</div></section>`);
-    cur = null; buf = [];
-  };
-  for (const line of lines) {
-    const t = line.trim();
-    if (isHead(t)) { flushSeg(); cur = t.replace(/^#{1,3}\s+/, ''); continue; }
-    if (cur !== null) buf.push(line);
-    else if (t) segs.push(`<section class="seg"><div class="seg-b">${bodyHtml([t])}</div></section>`);
-  }
-  flushSeg();
-  return segs.join('') || '<div class="seg-b">（无文本输出）</div>';
+  const raw = String(text === null || text === undefined ? '' : text).replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+  let html = '';
+  try { html = mdRenderBlocks(raw.split('\n')); }
+  catch (e) { html = `<p class="md-p">${esc(raw)}</p>`; }
+  return html || '<p class="md-p md-p--empty">（无文本输出）</p>';
 }
+function bodyHtml(lines) { return mdRenderBlocks(lines); }
 function countLines(text) { return String(text || '').split(/\r?\n/).length; }
 
 /* ================= 抽屉 / 浮层管理 ================= */
@@ -1650,7 +1859,24 @@ function renderMessages(restored) {
   }
   for (const m of S.chat) f.appendChild(messageEl(m));
   box.appendChild(f);
+  applyClamp();
   box.scrollTop = box.scrollHeight;
+}
+/* 折叠：按实际渲染高度判断，超过阈值才出现「展开全文」 */
+const CLAMP_PX = 300;
+function applyClamp() {
+  const box = $('messages');
+  if (!box) return;
+  for (const w of box.querySelectorAll('.bubble-body[data-seq]')) {
+    const seq = +w.dataset.seq;
+    const m = S.chat.find(x => x.seq === seq);
+    if (!m || m.pending || m.role !== 'ai') continue;
+    w.classList.remove('clamp');
+    const over = w.scrollHeight > CLAMP_PX + 24;
+    const more = w.parentNode && w.parentNode.querySelector('.bubble-more');
+    if (more) more.hidden = !over;
+    if (over && !m.expanded) w.classList.add('clamp');
+  }
 }
 function messageEl(m) {
   if (m.role === 'user') {
@@ -1710,17 +1936,23 @@ function messageEl(m) {
   ]));
   const b = el('div', { class:'bubble' });
   const bodyWrap = el('div', { class:'bubble-body' });
+  bodyWrap.dataset.seq = String(m.seq);
   bodyWrap.innerHTML = mdHtml(m.text || '（无文本输出）');
-  const long = countLines(m.text || '') > 12;
-  if (long && !m.expanded) bodyWrap.classList.add('clamp');
   b.appendChild(bodyWrap);
-  if (long) {
-    const more = el('div', { class:'bubble-more' }, [
-      el('button', { class:'btn btn--sm btn--ghost', type:'button', text:m.expanded ? '收起' : '展开全文', 'aria-expanded': m.expanded ? 'true' : 'false',
-        onclick: (e) => { updateMsg(m.seq, { expanded: !m.expanded }); renderMessages(false); } })
-    ]);
-    b.appendChild(more);
-  }
+  const more = el('div', { class:'bubble-more', hidden: true }, [
+    el('button', { class:'btn btn--sm btn--ghost', type:'button', text:m.expanded ? '收起' : '展开全文', 'aria-expanded': m.expanded ? 'true' : 'false',
+      onclick: (e) => {
+        const box = $('messages');
+        const cur = e.currentTarget.closest('.msg');
+        const before = cur ? cur.getBoundingClientRect().top : null;
+        updateMsg(m.seq, { expanded: !m.expanded });
+        renderMessages(false);
+        const nw = box.querySelector(`.msg[data-seq="${m.seq}"]`);
+        // 展开/收起后保持当前消息在视口中的位置，不跳到底部
+        if (nw && before !== null) box.scrollTop += nw.getBoundingClientRect().top - before;
+      } })
+  ]);
+  b.appendChild(more);
   const checks = m.checks || [];
   if (checks.length) {
     const counts = checks.reduce((a, c) => { const s = checkStatus(c); a[s] = (a[s] || 0) + 1; return a; }, {});
