@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
 <title>CineMind AI — 影视创作智能体</title>
 <style>
 /* ============================================================
@@ -81,7 +82,8 @@ html[data-theme="light"]{
   --e-inset:inset 0 1px 2px rgba(60,48,30,.14);
   --line-hl:rgba(0,0,0,.04);
 }
-html[data-theme="light"] .btn--primary{background:var(--ink-1);color:#FBF9F4}
+html[data-theme="light"] .btn--primary{background:var(--ink-1);color:#FBF9F4;box-shadow:0 1px 2px rgba(60,48,30,.18)}
+html[data-theme="light"] .btn--primary:hover{box-shadow:0 2px 6px rgba(60,48,30,.22)}
 
 /* ================= 基础 ================= */
 *,*::before,*::after{box-sizing:border-box}
@@ -264,7 +266,7 @@ select.field,select.select{appearance:none;-webkit-appearance:none;padding:0 30p
 .msg{max-width:88%;display:flex;flex-direction:column;gap:6px;min-width:0}
 .msg.user{align-self:flex-end;align-items:flex-end}
 .msg.ai{align-self:flex-start;width:100%;max-width:100%}
-.msg .who{font-size:var(--fs-10);letter-spacing:var(--ls-label);color:var(--ink-3);text-transform:uppercase;
+.msg .who{font-size:var(--fs-11);letter-spacing:var(--ls-label);color:var(--ink-3);text-transform:uppercase;
   font-family:var(--font-mono);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .msg .who .ai-tag{color:var(--ai-500)}
 .msg-user-body{background:var(--bg-2);border:1px solid var(--line-2);border-radius:12px 12px 4px 12px;
@@ -338,7 +340,7 @@ select.field,select.select{appearance:none;-webkit-appearance:none;padding:0 30p
 .counter.over{color:var(--risk)}
 .tools{display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap;row-gap:8px}
 .tools .send{margin-left:auto}
-.hint{font-size:var(--fs-11);color:var(--ink-3);margin-top:8px;line-height:1.5}
+.hint{font-size:var(--fs-12);color:var(--ink-3);margin-top:8px;line-height:1.5}
 
 /* ================= 右栏 ================= */
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line-1);flex:none}
@@ -382,7 +384,7 @@ select.field,select.select{appearance:none;-webkit-appearance:none;padding:0 30p
 .lint-issue{border-left:2px solid var(--fail);padding:8px 10px;margin:4px 0;background:var(--fail-tint);
   border-radius:0 var(--r-1) var(--r-1) 0;font-size:var(--fs-12);line-height:1.6;word-break:break-word}
 .lint-issue b{color:var(--ink-1)}
-.lint-issue .hint{color:var(--accent-300);font-size:var(--fs-11);margin-top:3px}
+.lint-issue .hint{color:var(--accent-300);font-size:var(--fs-12);margin-top:3px}
 .err-card{background:var(--bg-2);box-shadow:inset 2px 0 0 var(--fail);border:1px solid var(--line-1);border-radius:var(--r-2);
   padding:12px 14px;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-12);line-height:1.6}
 .err-card .ec-title{font-size:var(--fs-13);font-weight:600;color:var(--ink-1)}
@@ -421,7 +423,8 @@ details.plain > summary{padding:2px 0;font-size:var(--fs-12);color:var(--ink-2);
 .badge[data-state="FAIL"]{color:var(--fail);background:var(--fail-tint);border-color:var(--fail-line);box-shadow:inset 2px 0 0 var(--fail)}
 .badge[data-state="RISK"]{color:var(--risk);background:var(--risk-tint);border-color:var(--risk-line)}
 .badge[data-state="UNKNOWN"]{color:var(--unknown);background:var(--unknown-tint);border-style:dashed;border-color:var(--unknown-line)}
-.badge--sm{height:18px;padding:0 6px;font-size:var(--fs-10)}
+.badge--sm{height:20px;padding:0 6px;font-size:var(--fs-11)}
+.badge-note{font-size:var(--fs-11);font-family:var(--font-mono);color:var(--ink-2)}
 
 /* ================= 空态 / 骨架 ================= */
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;
@@ -510,7 +513,7 @@ kbd{font-family:var(--font-mono);font-size:var(--fs-11);background:var(--bg-3);b
 .banner--warn{box-shadow:inset 2px 0 0 var(--risk)}
 .banner--info{box-shadow:inset 2px 0 0 var(--info-500)}
 .banner .btn{margin-left:auto;flex:none}
-.inline-note{font-size:var(--fs-11);color:var(--ink-3);line-height:1.55}
+.inline-note{font-size:var(--fs-12);color:var(--ink-3);line-height:1.55}
 .proj-add-input{position:relative}
 .divider{height:1px;background:var(--line-1);margin:4px 0;border:none}
 
@@ -929,14 +932,15 @@ function classifyError(err, ctx = {}) {
   if (status === 404) {
     return { key:'notfound', title:'项目不存在', text:'项目不存在，可能已被删除。', next:'从左侧重新选一个项目。', raw, noRetry:true };
   }
+  // 超时优先于 5xx：后端把 chat 超时包成 502，仍须给出明确超时建议
+  if (/timed out|timeout|超时/i.test(raw)) {
+    return { key:'timeout', title:'模型响应超时', text:'模型响应超时。项目数据未丢失。', next:'稍后重试；若频繁超时，关闭 L2 独立审查，或检查模型配额。', raw, retry:true };
+  }
   if (status >= 500) {
     return { key:'server', title:'服务端出错', text:`服务端出错（${status}）。`, next:'稍后重试；反复出现请查看后端日志。', raw, retry:true };
   }
   if (status === 400) {
     return { key:'bad', title:'请求未通过校验', text:`请求未通过校验：${raw}`, next:'按提示修改后重试。', raw, retry:true };
-  }
-  if (/timed out|timeout|超时/i.test(raw)) {
-    return { key:'timeout', title:'模型响应超时', text:'模型响应超时。项目数据未丢失。', next:'稍后重试；若频繁超时，关闭 L2 独立审查，或检查模型配额。', raw, retry:true };
   }
   if (status === 0 || /Failed to fetch|NetworkError|network|Load failed/i.test(raw)) {
     return { key:'network', title:'网络已断开', text:'网络已断开，服务没回应。', next:'检查后端是否仍在运行（127.0.0.1:8000），然后点「重试」。', raw, retry:true };
@@ -1002,11 +1006,11 @@ function badge(state, opts = {}) {
   const s = ['PASS','FAIL','RISK','UNKNOWN'].includes(state) ? state : 'UNKNOWN';
   const text = opts.text || s;
   let aria = opts.aria || (STATE_WORD[s] || '未判定');
-  if (opts.name) {
+  if (!opts.aria && opts.name) {
     const tail = opts.count !== undefined ? `，共 ${opts.count} 项` : '';
     aria = `${STATE_LABEL[s] || '未判定：'}${opts.name}${tail}`;
   }
-  const b = el('span', { class:'badge' + (opts.small ? ' badge--sm' : ''), dataset:{ state:s }, 'aria-label':aria, title:aria });
+  const b = el('span', { class:'badge' + (opts.small ? ' badge--sm' : ''), role:'img', dataset:{ state:s }, 'aria-label':aria, title:aria });
   if (!opts.noGlyph) b.appendChild(el('span', { class:'glyph', 'aria-hidden':'true', text:STATE_GLYPH[s] }));
   b.appendChild(document.createTextNode(text));
   return b;
@@ -1020,10 +1024,12 @@ const checkSrc = (c) => c.source || c.layer || '';
 const checkStatus = (c) => (['PASS','FAIL','RISK','UNKNOWN'].includes(c.status) ? c.status : 'UNKNOWN');
 function checkItemEl(c, opts = {}) {
   const nm = checkName(c), ev = checkEvidence(c), src = checkSrc(c);
-  const st = checkStatus(c);
   const hasEv = !!String(ev || '').trim();
+  const rawSt = checkStatus(c);
+  const st = hasEv ? rawSt : 'UNKNOWN';
+  const aria = hasEv ? undefined : `${STATE_LABEL[rawSt] || '未判定：'}${nm.label || nm.raw}（原状态 ${rawSt}，但后端未返回证据，按 UNKNOWN 展示）`;
   const row = el('div', { class:'check-item' });
-  row.appendChild(badge(st, { name:nm.label || nm.raw, count:opts.count }));
+  row.appendChild(badge(st, { name:nm.label || nm.raw, count:opts.count, aria }));
   const body = el('div', { class:'ci-body' });
   const nameEl = el('div', { class:'ci-name' }, [
     nm.label ? el('span', { text:nm.label }) : null,
@@ -1093,6 +1099,8 @@ function countLines(text) { return String(text || '').split(/\r?\n/).length; }
 const rails = { left: $('railLeft'), right: $('railRight') };
 let capOpen = false;
 let capTrigger = null;
+const railTrigger = { left: null, right: null };
+let railFocusTimer = null;
 
 function isWide() { return window.innerWidth >= 1024; }
 function railIsDrawer(side) {
@@ -1108,29 +1116,49 @@ function setRail(side, open, fromFocus) {
   const node = rails[side];
   if (!node) return;
   const btn = side === 'left' ? $('btnLeft') : $('btnRight');
+  if (railFocusTimer) { clearTimeout(railFocusTimer); railFocusTimer = null; }
   if (open) {
     const other = side === 'left' ? 'right' : 'left';
-    if (rails[other].dataset.open === 'true') setRail(other, false); // 左/右互斥
+    if (rails[other].dataset.open === 'true') setRail(other, false, false); // 左/右互斥
+    if (fromFocus) {
+      const t = document.activeElement;
+      railTrigger[side] = (t && t !== document.body && t !== document.documentElement && typeof t.focus === 'function') ? t : btn;
+    }
     node.dataset.open = 'true';
     btn.setAttribute('aria-expanded', 'true');
     node.setAttribute('aria-hidden', 'false');
     syncInert(); scrimOn();
     if (fromFocus) {
-      lastFocus = document.activeElement;
+      // 清除因其他栏变为 inert 而滞留的旧焦点，避免异步 blur 覆盖新焦点
+      if (document.activeElement && document.activeElement.closest('[inert]')) document.activeElement.blur();
       const f = node.querySelector('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-      if (f) setTimeout(() => f.focus(), 30);
+      if (f) {
+        // 抽屉 visibility 过渡期间首次 focus 可能被忽略，分次补焦直到进入抽屉
+        const tryFocus = (n) => {
+          if (railFocusTimer) { clearTimeout(railFocusTimer); railFocusTimer = null; }
+          if (node.dataset.open !== 'true' || node.contains(document.activeElement) || n <= 0) return;
+          f.focus();
+          railFocusTimer = setTimeout(() => tryFocus(n - 1), 60);
+        };
+        tryFocus(3);
+      }
     }
   } else {
     node.dataset.open = 'false';
     btn.setAttribute('aria-expanded', 'false');
     node.setAttribute('aria-hidden', 'true');
     syncInert(); scrimOn();
-    if (fromFocus && lastFocus && document.contains(lastFocus)) lastFocus.focus();
+    if (fromFocus) {
+      const back = railTrigger[side] && railTrigger[side] !== document.body && document.contains(railTrigger[side]) && !railTrigger[side].closest('[inert]')
+        ? railTrigger[side] : btn;
+      back.focus();
+      railTrigger[side] = null;
+    }
   }
 }
 function openCap(trigger) {
   capTrigger = trigger || document.activeElement;
-  closeRails();
+  closeRails(false);
   capOpen = true;
   const d = $('capDrawer');
   d.dataset.open = 'true'; d.setAttribute('aria-hidden', 'false');
@@ -1158,8 +1186,8 @@ function closeCap() {
 function anyRailOpen() {
   return ['left','right'].some(s => railIsDrawer(s) && rails[s].dataset.open === 'true');
 }
-function closeRails() {
-  for (const s of ['left','right']) if (rails[s].dataset.open === 'true') setRail(s, false);
+function closeRails(fromFocus = true) {
+  for (const s of ['left','right']) if (rails[s].dataset.open === 'true') setRail(s, false, fromFocus);
 }
 /* 背景 inert：cap/modal 时整块 .app 不可聚焦；rail 抽屉时只让 .chat 与另一栏 inert（抽屉自身在 .app 内） */
 function syncInert() {
@@ -1305,13 +1333,16 @@ async function health() {
     const h = await api('/api/health');
     const ok = h.llm.key_configured && h.llm.profile_loaded && h.constitution_loaded;
     $('dot').className = 'dot ' + (ok ? 'on' : 'warn');
-    $('healthText').textContent = ok ? '模型就绪 · ' + h.llm.model : '模型未配置 · 查看 doctor';
-    $('dot').title = ok ? '环境就绪' : '环境待配置';
+    $('healthText').textContent = ok ? '模型就绪 · ' + h.llm.model : '未配置（UNKNOWN） · 查看 doctor';
+    $('healthText').title = ok ? '' : '在 .env 配置该项后重启服务。';
+    $('dot').title = ok ? '环境就绪' : '未配置（UNKNOWN）：在 .env 配置该项后重启服务。';
     $('rpmPill').textContent = h.llm.rate_limit_rpm + ' RPM';
     $('hint').textContent = `当前限速 ${h.llm.rate_limit_rpm} 次/分钟；默认仅 L1 程序校验（秒级），勾选 L2 多等约 60 秒。Enter 发送 · Shift+Enter 换行 · Ctrl/⌘K 聚焦输入 · ? 查看快捷键`;
   } catch (e) {
     $('healthText').textContent = '服务未连接 · 检查后端是否启动';
+    $('healthText').title = '在 .env 配置该项后重启服务。';
     $('dot').className = 'dot off';
+    $('dot').title = '未配置（UNKNOWN）：在 .env 配置该项后重启服务。';
     $('btnHealthRetry').setAttribute('aria-label', '环境检测失败，点击重试');
   }
 }
@@ -1397,7 +1428,12 @@ function renderProjects(filterText) {
     box.appendChild(item);
   }
 }
-function closeMenus() { document.querySelectorAll('.proj-menu[open]').forEach(d => d.removeAttribute('open')); }
+function closeMenus(restoreFocus = false) {
+  document.querySelectorAll('.proj-menu[open]').forEach(d => {
+    d.removeAttribute('open');
+    if (restoreFocus) { const s = d.querySelector('summary'); if (s) s.focus(); }
+  });
+}
 document.addEventListener('click', (e) => { if (!e.target.closest('.proj-menu')) closeMenus(); });
 
 async function loadProjects() {
@@ -1423,6 +1459,10 @@ async function selectProject(id, opts = {}) {
     return;
   }
   if (S.specDirty && id !== S.currentId) {
+    try {
+      const oldDraft = $('specJson') ? $('specJson').value : S.specText;
+      if (S.currentId && oldDraft) sessionStorage.setItem('cm.spec.' + S.currentId, oldDraft);
+    } catch (_) {}
     toast('规格有未体检的修改', '切项目将保留草稿。', 'info');
   }
   if (id !== S.currentId) {
@@ -1449,9 +1489,20 @@ async function selectProject(id, opts = {}) {
     renderMessages(true);
     // 已知最近一次交付（来自事件流）
     S.lastDelivery = deriveDeliveryFromProject(p);
+    // 恢复本标签页未体检的规格草稿
+    let draft = null, base = null;
+    try { draft = sessionStorage.getItem('cm.spec.' + id); base = sessionStorage.getItem('cm.spec.base.' + id); } catch (_) {}
+    if (draft !== null && draft !== base) {
+      S.specText = draft;
+      S.specDirty = true;
+      try { S.spec = { spec:JSON.parse(draft) }; } catch (_) { S.spec = { spec:{} }; }
+    } else S.specText = undefined;
     if (!opts.keepTab) renderPanel();
     renderProjects();
     applyTabCounts();
+    if (S.specDirty && draft) {
+      try { runLint(draft, false, JSON.parse(draft)); } catch (_) {}
+    }
   } catch (e) {
     $('chatTitle').textContent = '项目载入失败';
     $('chatSub').textContent = '';
@@ -1463,24 +1514,35 @@ async function selectProject(id, opts = {}) {
 }
 function deriveDeliveryFromProject(p) {
   if (!p) return null;
-  // 项目上不直接存交付 JSON（输出文本为裁剪摘要）；最近一次检查来自 spec/audit 或交付摘要
+  // 项目文件不存完整 checks；从本地恢复的最近一条带检查结论的 AI 消息还原门禁视图
+  const msgs = loadChat(p.id);
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i];
+    if (m && m.checks && m.checks.length) {
+      return { report:{ checks:m.checks }, honest_note:m.honest || '' };
+    }
+  }
   return null;
 }
 
 /* ================= 项目操作 ================= */
 function openNewProject() {
   if (isWide()) {} else closeRails();
-  const input = textInput({ placeholder:'项目标题，如：雨中竹林', maxlength:60 });
-  const err = el('div', { class:'field-err', role:'alert', hidden:true });
+  const input = textInput({ id:'projTitle', placeholder:'项目标题，如：雨中竹林', maxlength:60 });
+  const err = el('div', { class:'field-err', role:'alert', id:'projTitle-err', hidden:true });
   const body = el('div', { class:'form-grid' }, [
     fieldRow('项目标题', input),
     err,
     el('div', { class:'inline-note', text:'创建后回到对话区，输入一句话即可开始。' })
   ]);
+  const fail = (msg) => {
+    err.hidden = false; err.textContent = '✕ ' + msg;
+    input.setAttribute('aria-invalid','true'); input.setAttribute('aria-describedby','projTitle-err');
+  };
   const submit = async () => {
     const title = input.value.trim();
-    if (!title) { err.hidden = false; err.textContent = '✕ 请输入项目标题'; input.setAttribute('aria-invalid','true'); input.focus(); return; }
-    err.hidden = true; input.removeAttribute('aria-invalid');
+    if (!title) { fail('请输入项目标题'); input.focus(); return; }
+    err.hidden = true; input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby');
     ctx.setBusy(true);
     try {
       const p = await post('/api/projects', { title });
@@ -1490,7 +1552,7 @@ function openNewProject() {
       announce(`已创建项目 ${p.title}`);
     } catch (e) {
       ctx.setBusy(false);
-      err.hidden = false; err.textContent = `✕ 创建失败：${e.message}。你写的标题已保留，可直接重试。`;
+      fail(`创建失败：${e.message}。你写的标题已保留，可直接重试。`);
     }
   };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
@@ -1667,6 +1729,8 @@ function messageEl(m) {
     if (m.steps !== undefined) v.appendChild(el('span', { class:'pill', text:`${m.steps} 步` }));
     v.appendChild(el('span', { class:'pill', text: m.l2 ? 'L2 已执行' : 'L2 未执行' }));
     b.appendChild(v);
+  } else if (m.status && m.status !== 'PASS') {
+    b.appendChild(el('div', { class:'honest', role:'note', text:`交付未通过（${m.status}），但未返回检查明细。` }));
   }
   if (m.honest) b.appendChild(el('div', { class:'honest', text:m.honest }));
   wrap.appendChild(b);
@@ -1729,7 +1793,7 @@ function onclickReloadInMsg() {
 /* ================= 发送（chat） ================= */
 function setBusy(b) {
   S.busy = b;
-  $('sendBtn').disabled = b;
+  $('sendBtn').disabled = b || !S.currentId;
   $('sendBtn').setAttribute('aria-busy', b ? 'true' : 'false');
   $('cancelBtn').hidden = !b;
   $('input').disabled = false;
@@ -1826,7 +1890,7 @@ async function send() {
   } finally {
     // setBusy(false) 可能已在 try/catch 调用；这里兜底清理定时器
     if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; }
-    $('sendBtn').disabled = false; $('sendBtn').setAttribute('aria-busy','false'); $('cancelBtn').hidden = true;
+    $('sendBtn').disabled = !S.currentId; $('sendBtn').setAttribute('aria-busy','false'); $('cancelBtn').hidden = true;
     S.busy = false; S.abort = null;
   }
 }
@@ -1934,7 +1998,13 @@ function currentChecks() {
   return (S.lastDelivery && (S.lastDelivery.report?.checks || S.lastDelivery.validation?.checks)) || [];
 }
 
+function syncComposer() {
+  const comp = document.querySelector('.composer');
+  if (comp) comp.hidden = !S.currentId;
+  $('sendBtn').disabled = !S.currentId || S.busy;
+}
 function renderPanel() {
+  syncComposer();
   const body = $('panelBody');
   if (!S.project) {
     clear(body);
@@ -2026,7 +2096,7 @@ function renderGates(body) {
   const bar = el('div', { class:'verdict-bar', role:'group', 'aria-label':'检查结论汇总' });
   for (const s of ['PASS','FAIL','RISK','UNKNOWN']) {
     const txt = `${STATE_WORD[s]} ${counts[s] || 0} 项`;
-    bar.appendChild(badge(s, { text:`${STATE_GLYPH[s]} ${s} ${counts[s] || 0}`, aria:txt }));
+    bar.appendChild(badge(s, { text:`${s} ${counts[s] || 0}`, aria:txt }));
   }
   const acts = el('div', { class:'chip-row' });
   acts.appendChild(el('button', { class:'btn btn--sm', type:'button', title:'用项目事实构造最小候选，跑 L1 程序校验', text:'⟳ 重新校验', onclick: () => revalidate() }));
@@ -2089,7 +2159,7 @@ function renderGates(body) {
     return d;
   }, (fb) => {
     fb.appendChild(el('div', { class:'inline-note', text:'正在加载交付清单…' }));
-  }, '尚未初始化交付清单。点「分流本项目」生成。');
+  }, '点「分流本项目」生成。');
   body.appendChild(cl);
 
   // ⑤ 折叠：品控 5 门禁（展开才拉）
@@ -2247,12 +2317,19 @@ function renderQuality(fb, d) {
     if (g && g.confirmed_at) card.appendChild(el('div', { class:'meta', text:'确认时间 ' + g.confirmed_at }));
     // 确认表单（gate / by / note）
     const row = el('div', { class:'form-inline' });
-    const by = textInput({ placeholder:'确认人', 'aria-label':`${gname} 确认人`, style:'max-width:110px;height:28px' });
+    const byId = 'qcBy-' + gid;
+    const by = textInput({ id:byId, placeholder:'确认人', 'aria-label':`${gname} 确认人`, style:'max-width:110px;height:28px' });
+    const byErr = el('div', { class:'field-err', role:'alert', id:byId + '-err', hidden:true });
     const note = textInput({ placeholder:'备注（可选）', 'aria-label':`${gname} 备注`, style:'flex:1;min-width:100px;height:28px' });
     const btn = el('button', { class:'btn btn--sm', type:'button', text:'确认' });
     btn.addEventListener('click', async () => {
-      if (!by.value.trim()) { by.setAttribute('aria-invalid','true'); by.focus(); toast('请填写确认人', '确认门禁需要署名。', 'info'); return; }
-      by.removeAttribute('aria-invalid'); btn.disabled = true; btn.setAttribute('aria-busy','true');
+      if (!by.value.trim()) {
+        byErr.hidden = false; byErr.textContent = '✕ 请填写确认人';
+        by.setAttribute('aria-invalid','true'); by.setAttribute('aria-describedby',byErr.id);
+        by.focus(); toast('请填写确认人', '确认门禁需要署名。', 'info'); return;
+      }
+      byErr.hidden = true; by.removeAttribute('aria-invalid'); by.removeAttribute('aria-describedby');
+      btn.disabled = true; btn.setAttribute('aria-busy','true');
       try {
         await post(`/api/projects/${encodeURIComponent(S.currentId)}/quality/confirm`, { gate:gid, by:by.value.trim(), note:note.value.trim() });
         await reloadQuality(fb);
@@ -2263,7 +2340,7 @@ function renderQuality(fb, d) {
       }
     });
     row.appendChild(by); row.appendChild(note); row.appendChild(btn);
-    card.appendChild(row);
+    card.appendChild(row); card.appendChild(byErr);
     fb.appendChild(card);
   }
 
@@ -2445,7 +2522,7 @@ function renderSpec(body) {
   const sp = S.spec;
   // ① 动作行
   const acts = el('div', { class:'chip-row' });
-  const genBtn = el('button', { class:'btn btn--sm btn--primary', type:'button', text:'⚙ 组装 12 模块规格' });
+  const genBtn = el('button', { class:'btn btn--sm btn--primary', type:'button', dataset:{ act:'gen-spec' }, text:'⚙ 组装 12 模块规格' });
   genBtn.addEventListener('click', () => generateSpec());
   const lintBtn = el('button', { class:'btn btn--sm', type:'button', text:'实时体检' });
   lintBtn.addEventListener('click', () => runLint($('specJson') ? $('specJson').value : null, true));
@@ -2481,21 +2558,20 @@ function renderSpec(body) {
 
   // ④ 编译摘要行
   if (sp.compile) {
-    body.appendChild(el('div', { class:'report-head', html:'' }));
     body.appendChild(el('div', { class:'count-line mono', text:`方言 ${fmt(sp.compile.dialect)} · digest ${esc(String(sp.compile.digest || '').slice(0, 16))} · spec ${esc(fmt(sp.compile.spec_version))} / craft ${esc(fmt(sp.compile.craft_version))}` }));
   }
 
   // ⑤ JSON 编辑区
   const ta = el('textarea', { class:'spec-json', id:'specJson', spellcheck:'false', 'aria-label':'规格 JSON（可编辑，自动体检）' });
   ta.value = S.specText !== undefined ? S.specText : JSON.stringify(sp.spec || {}, null, 2);
-  let seq = 0;
   ta.addEventListener('input', () => {
     S.specDirty = true;
     if (S.currentId) try { sessionStorage.setItem('cm.spec.' + S.currentId, ta.value); } catch (_) {}
     clearTimeout(S.lintTimer);
-    const mySeq = ++seq;
-    S.lintToken = mySeq;
+    // 单调递增的全局令牌：即使 renderPanel 重建了编辑区，旧请求也不会被误采纳
+    const mySeq = ++S.lintToken;
     S.lintTimer = setTimeout(() => {
+      if ($('lintBox') !== lintBox) return; // 编辑区已重建，旧防抖回调不再写游离节点
       const raw = ta.value;
       let spec;
       try { spec = JSON.parse(raw); } catch (err) {
@@ -2571,7 +2647,7 @@ function lintHtml(l) {
 async function generateSpec() {
   if (!S.currentId) { toast('请先选择项目', '从左侧选一个项目。', 'info'); return; }
   if (S.spec && S.spec.lint) {} // 保留旧结果直到新结果返回
-  const btn = document.querySelector('#panelBody .btn--primary');
+  const btn = document.querySelector('#panelBody [data-act="gen-spec"]');
   if (btn) { btn.disabled = true; btn.setAttribute('aria-busy','true'); }
   try {
     const d = await post('/api/projects/' + encodeURIComponent(S.currentId) + '/spec', {
@@ -2584,7 +2660,10 @@ async function generateSpec() {
     S.spec.lint = l;
     if (S.tab !== 'spec') setTab('spec');
     else renderPanel();
-    try { sessionStorage.setItem('cm.spec.' + S.currentId, S.specText); } catch (_) {}
+    try {
+      sessionStorage.setItem('cm.spec.' + S.currentId, S.specText);
+      sessionStorage.setItem('cm.spec.base.' + S.currentId, S.specText);
+    } catch (_) {}
     announce('规格组装完成');
   } catch (e) {
     if (!S.spec) S.spec = {};
@@ -2616,32 +2695,36 @@ async function runLint(text, manual, parsed, lintBox, mySeq) {
     if (text === null) { toast('还没有可体检的规格', '先点「⚙ 组装 12 模块规格」。', 'info'); return; }
   }
   const box = lintBox || $('lintBox');
-  if (!box) return;
+  if (!box && !S.spec) return; // 后台 lint 允许无挂载节点，仅更新状态与计数
   let spec = parsed;
   if (spec === undefined) {
     try { spec = JSON.parse(text); }
     catch (err) {
-      clear(box);
-      box.appendChild(el('div', { class:'lint-issue', role:'alert' }, [el('b', { text:'JSON 语法错误' }), ' ', err.message]));
+      if (box && $('lintBox') === box) {
+        clear(box);
+        box.appendChild(el('div', { class:'lint-issue', role:'alert' }, [el('b', { text:'JSON 语法错误' }), ' ', err.message]));
+      }
       return;
     }
   }
   const token = mySeq !== undefined ? mySeq : ++S.lintToken;
-  S.lintToken = token;
-  box.dataset.busy = '1';
+  S.lintToken = Math.max(S.lintToken, token);
+  if (box) box.dataset.busy = '1';
   try {
     const l = await post('/api/projects/' + encodeURIComponent(S.currentId) + '/lint', { spec, dialect:'generic-zh' });
     if (token !== S.lintToken) return; // 竞态：只接受最后一次响应
     if (!S.spec) S.spec = {};
     S.spec.lint = l;
-    if ($('lintBox')) { clear(box); box.appendChild(lintHtml(l)); }
+    if (box && $('lintBox') === box) { clear(box); box.appendChild(lintHtml(l)); }
     S.specDirty = (l.issues || []).length > 0;
     applyTabCounts();
   } catch (e) {
     if (token !== S.lintToken) return;
-    clear(box);
-    box.appendChild(errorCard(e, { label:'实时体检', onRetry: () => runLint(null, true), next:'保留上次结果；检查后端后重试。' }));
-  } finally { delete box.dataset.busy; }
+    if (box && $('lintBox') === box) {
+      clear(box);
+      box.appendChild(errorCard(e, { label:'实时体检', onRetry: () => runLint(null, true), next:'保留上次结果；检查后端后重试。' }));
+    }
+  } finally { if (box) delete box.dataset.busy; }
 }
 
 /* ---------- 历史 ---------- */
@@ -2821,7 +2904,7 @@ function memoryList(entries, q) {
   return frag;
 }
 function settleObsidianMsg(r, verb) {
-  if (r.status === 'UNKNOWN') return (r.reason || `未配置 Obsidian 库（CINEMIND_OBSIDIAN_VAULT），无法${verb}`) + '（UNKNOWN）';
+  if (r.status === 'UNKNOWN') return `未配置（UNKNOWN）：${r.reason || `未配置 Obsidian 库（CINEMIND_OBSIDIAN_VAULT），无法${verb}`}。在 .env 配置该项后重启服务。`;
   return `${verb}完成：${r.imported ?? r.exported ?? r.count ?? '—'} 条`;
 }
 function openBrainAddForm() {
@@ -2897,7 +2980,8 @@ async function renderCapTeam(box) {
     ]);
     for (const c of (r.candidates || [])) {
       card.appendChild(el('div', { class:'meta' }, [
-        badge(c.status === 'READY' ? 'PASS' : 'UNKNOWN', { small:true, text:c.status || 'UNKNOWN' }),
+        badge(c.status === 'READY' ? 'PASS' : 'UNKNOWN', { small:true }),
+        el('span', { class:'badge-note', text:c.status || 'UNKNOWN' }),
         el('span', { text:c.model_id || '' }),
         c.reason ? el('span', { class:'inline-note', text:c.reason }) : null
       ]));
@@ -2921,7 +3005,8 @@ async function renderCapWorkbench(box) {
       badge(obs.status === 'PASS' ? 'PASS' : 'UNKNOWN', { text:obs.status || 'UNKNOWN', aria:'Obsidian 同步状态：' + (STATE_WORD[obs.status] || '未判定') }),
       el('span', { class:'k', text:'vault ' + fmt(obs.vault) })
     ]),
-    obs.reason ? el('div', { class:'v sm', text:obs.reason }) : null
+    obs.reason ? el('div', { class:'v sm', text:obs.reason }) : null,
+    obs.status !== 'PASS' ? el('div', { class:'inline-note', text:'未配置（UNKNOWN）：在 .env 配置该项后重启服务。' }) : null
   ]);
   const pull = el('button', { class:'btn btn--sm', type:'button', text:'拉取' });
   pull.addEventListener('click', async () => { pull.disabled = true; pull.setAttribute('aria-busy','true'); try { const r = await post('/api/workbench/obsidian/pull', {}); toast('拉取结果', settleObsidianMsg(r, '拉取'), r.status === 'UNKNOWN' ? 'info' : 'success'); renderCap(); } catch (e) { toast('拉取失败', e.message, 'error'); } finally { pull.disabled = false; pull.removeAttribute('aria-busy'); } });
@@ -3026,7 +3111,8 @@ async function renderCapRoute(box) {
   for (const [k, a] of Object.entries(adapters)) {
     tbody.appendChild(el('tr', {}, [
       el('td', { text:k }),
-      el('td', {}, [badge(a.available ? 'PASS' : 'UNKNOWN', { small:true, text:a.available ? 'READY' : 'UNCONFIGURED', aria:`适配器 ${k}：${a.available ? '可用' : '未配置'}` })]),
+      el('td', {}, [badge(a.available ? 'PASS' : 'UNKNOWN', { small:true, aria:`适配器 ${k}：${a.available ? '可用' : '未配置'}` }),
+        el('span', { class:'badge-note', text:a.available ? 'READY' : 'UNCONFIGURED' })]),
       el('td', { text:fmt(a.model_id) }),
       el('td', { text:a.error || '—' })
     ]));
@@ -3069,13 +3155,21 @@ async function renderCapRoute(box) {
 
   // 评分（feedback）
   const scoreRow = el('div', { class:'form-inline' });
-  const itemId = textInput({ placeholder:'工艺项 ID（如 C-001）', 'aria-label':'工艺项 ID', style:'max-width:150px;height:28px' });
+  const itemId = textInput({ id:'craftItemId', placeholder:'工艺项 ID（如 C-001）', 'aria-label':'工艺项 ID', style:'max-width:150px;height:28px' });
+  const itemErr = el('div', { class:'field-err', role:'alert', id:'craftId-err', hidden:true });
+  const clearItemErr = () => { itemErr.hidden = true; itemId.removeAttribute('aria-invalid'); itemId.removeAttribute('aria-describedby'); };
+  itemId.addEventListener('input', () => { if (itemId.value.trim()) clearItemErr(); });
   const score = textInput({ type:'number', placeholder:'分数 0-1', step:'0.1', min:'0', max:'1', 'aria-label':'评分', style:'width:90px;height:28px' });
   const caseId = textInput({ placeholder:'case_id', 'aria-label':'case_id', style:'width:110px;height:28px' });
   const verdict = selectInput([['PASS','PASS'],['FAIL','FAIL'],['RISK','RISK'],['UNKNOWN','UNKNOWN']], { 'aria-label':'判定', style:'width:100px;height:28px' });
   const fbBtn = el('button', { class:'btn btn--sm', type:'button', text:'提交评分' });
   fbBtn.addEventListener('click', async () => {
-    if (!itemId.value.trim()) { itemId.setAttribute('aria-invalid','true'); itemId.focus(); return; }
+    if (!itemId.value.trim()) {
+      itemErr.hidden = false; itemErr.textContent = '✕ 请填写工艺项 ID';
+      itemId.setAttribute('aria-invalid','true'); itemId.setAttribute('aria-describedby','craftId-err');
+      itemId.focus(); return;
+    }
+    clearItemErr();
     const sc = Number(score.value);
     if (isNaN(sc) || sc < 0 || sc > 1) { toast('评分不合法', '分数需在 0 到 1 之间。', 'error'); return; }
     fbBtn.disabled = true; fbBtn.setAttribute('aria-busy','true');
@@ -3087,7 +3181,7 @@ async function renderCapRoute(box) {
   });
   scoreRow.append(itemId, score, caseId, verdict, fbBtn);
   box.appendChild(el('div', { class:'section-title', text:'L3 打分回流（feedback）' }));
-  box.appendChild(scoreRow);
+  box.appendChild(scoreRow); box.appendChild(itemErr);
 
   // 回归
   box.appendChild(el('div', { class:'section-title', text:'规格回归案例集' }));
@@ -3154,16 +3248,22 @@ document.addEventListener('keydown', (e) => {
     if (modalIsOpen()) return; // modal 自己处理
     if (capOpen) { closeCap(); return; }
     if (anyRailOpen()) { closeRails(); return; }
-    closeMenus();
+    closeMenus(true);
     return;
   }
+  // ? 在 modal 守卫之前处理，支持反复开关帮助；其余快捷键在 modal 打开时一律禁用
+  if (key === '?' && !mod && !e.altKey && !isTyping(e.target) && !capOpen) {
+    e.preventDefault();
+    if (modalIsOpen()) closeModal(); else openHelp();
+    return;
+  }
+  if (modalIsOpen()) return;
   if (mod && (key === 'k' || key === 'K')) { e.preventDefault(); if (capOpen) closeCap(); $('input').focus(); return; }
   if (mod && (key === 'e' || key === 'E')) { e.preventDefault(); if (capOpen) closeCap(); else openCap($('btnCap')); return; }
   if (mod && (key === 'b' || key === 'B')) { e.preventDefault(); if (railIsDrawer('left')) setRail('left', rails.left.dataset.open !== 'true', true); return; }
   if (mod && (key === 'i' || key === 'I')) { e.preventDefault(); if (railIsDrawer('right')) setRail('right', rails.right.dataset.open !== 'true', true); return; }
   if (mod || e.altKey) return;
-  if (isTyping(e.target) || modalIsOpen() || capOpen) return;
-  if (key === '?') { e.preventDefault(); if (modalIsOpen()) closeModal(); else openHelp(); return; }
+  if (isTyping(e.target) || capOpen) return;
   if (key === 'n' || key === 'N') { e.preventDefault(); openNewProject(); return; }
   if (key === 'r' || key === 'R') { if (S.lastFailed) { e.preventDefault(); S.lastFailed.fn(); } return; }
 });
@@ -3192,10 +3292,6 @@ $('input').addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
 });
 $('projSearch').addEventListener('input', debounce(() => renderProjects(), 120));
-document.addEventListener('click', (e) => {
-  // 点遮罩关闭菜单等的兜底
-  if (e.target === $('scrim')) { closeCap(); closeRails(); }
-});
 window.addEventListener('beforeunload', () => { saveChat(); });
 
 /* 恢复皮肤 */
@@ -3214,8 +3310,6 @@ window.addEventListener('beforeunload', () => { saveChat(); });
   try { lastId = localStorage.getItem('cm.lastProject'); } catch (_) {}
   if (lastId && S.projects.some(p => p.id === lastId)) selectProject(lastId);
   else if (S.projects.length) selectProject(S.projects[0].id);
-  // 记住上次选中
-  setInterval(() => { try { if (S.currentId) localStorage.setItem('cm.lastProject', S.currentId); } catch (_) {} }, 1500);
   // 每 60s 轻量健康重试
   setInterval(() => { if (!S.busy) health(); }, 60000);
 })();
