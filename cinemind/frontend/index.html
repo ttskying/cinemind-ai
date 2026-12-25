@@ -978,6 +978,9 @@ function classifyError(err, ctx = {}) {
   if (status === 402 || /insufficient_credits|余额不足|credit/i.test(raw)) {
     return { key:'quota', title:'模型账户额度不足', text:'模型账户额度不足。项目数据未丢失。', next:'充值或换用免费额度内模型后重启服务。', raw, retry:true };
   }
+  if (/模型未确认支持|拒绝 JSON 模式|拒绝注入工具/i.test(raw)) {
+    return { key:'capability', title:'模型能力未确认', text:'当前模型能力档案未确认所需能力。项目数据未丢失。', next:'在 config/models/ 下对应模型档案中补全实测能力，或切换已验证模型后重启服务。', raw, retry:true };
+  }
   if (status >= 500) {
     return { key:'server', title:'服务端出错', text:`服务端出错（${status}）。`, next:'稍后重试；反复出现请查看后端日志。', raw, retry:true };
   }

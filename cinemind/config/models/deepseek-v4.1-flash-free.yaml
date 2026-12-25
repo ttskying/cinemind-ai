@@ -12,13 +12,13 @@ verification:
   models_endpoint: PASS
   chat_completions: PASS
   function_calling: PASS       # 实测 finish_reason=tool_calls，参数正确生成
-  structured_output: unknown   # 尚未实测，按 unknown 处理（禁止静默放行）
+  structured_output: PASS      # 2026-12-25 实测 response_format=json_object 返回可解析纯 JSON
 
 capabilities:
   text_generation: true
   reasoning: unknown
   function_calling: true
-  structured_output: unknown
+  structured_output: true
   vision: unknown
   native_audio: false
   streaming: unknown
@@ -37,4 +37,5 @@ prompt:
 notes:
   - "2026-12-25 实测 hy4-flash-free 已从免费额度下架（403 not available on free credit），免费层改用此模型"
   - "免费层限速 1 RPM；Agent 循环多步调用可能需逐分钟等待，充值后可到 10 RPM"
+  - "该模型会输出 reasoning_content，max_tokens 不宜小于 256（64 时实测 content 可能被推理耗尽为空）"
   - "未实测能力一律按 unknown，禁止静默当作 supported"
