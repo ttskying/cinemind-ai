@@ -278,6 +278,9 @@ select.field,select.select{appearance:none;-webkit-appearance:none;padding:0 30p
 .bubble.is-error{box-shadow:inset 2px 0 0 var(--fail);background:var(--bg-2);border-color:var(--fail-line)}
 .bubble.is-error p{font-size:var(--fs-13);line-height:var(--lh-body);color:var(--ink-2);margin:0 0 6px;word-break:break-word}
 .bubble.is-error p:last-child{margin-bottom:0}
+.bubble.is-error .err-raw{margin:6px 0;padding:6px 9px;background:var(--bg-2);border:1px solid var(--line-1);
+  border-radius:var(--r-1);font-family:var(--font-mono);font-size:var(--fs-12);line-height:1.55;
+  color:var(--ink-3);word-break:break-word;white-space:pre-wrap}
 /* —— 气泡正文：Markdown 子集排版 —— */
 .bubble-body{font-size:var(--fs-13);line-height:var(--lh-body);color:var(--ink-2);min-width:0;overflow-wrap:break-word;word-break:break-word}
 .bubble-body > :first-child{margin-top:0}
@@ -823,6 +826,7 @@ const S = {
   project: null,
   chat: [],             // 当前项目消息（localStorage 持久化）
   lastDelivery: null,
+  restoredFromOutputs: false,
   spec: null,           // { spec, compiled_prompt, compile, spec_audit, lint, stitch, notes, honest }
   specDirty: false,
   lintToken: 0,
@@ -944,6 +948,7 @@ async function rawApi(path, options = {}) {
 }
 const api = (path, options) => rawApi(path, options);
 const post = (path, body) => api(path, { method:'POST', body: JSON.stringify(body === undefined ? {} : body) });
+const put = (path, body) => api(path, { method:'PUT', body: JSON.stringify(body === undefined ? {} : body) });
 const get = (path) => api(path);
 
 /* 错误分类（29 §5.3）：说下一步，不说堆栈 */
@@ -965,6 +970,13 @@ function classifyError(err, ctx = {}) {
   // 超时优先于 5xx：后端把 chat 超时包成 502，仍须给出明确超时建议
   if (/timed out|timeout|超时/i.test(raw)) {
     return { key:'timeout', title:'模型响应超时', text:'模型响应超时。项目数据未丢失。', next:'稍后重试；若频繁超时，关闭 L2 独立审查，或检查模型配额。', raw, retry:true };
+  }
+  // 后端把上游 401/402/403 包成 502，仍须给出可执行的模型/额度指引
+  if (status === 401 || status === 403 || /forbidden|not available on free credit|模型不可用|无权访问|unauthorized|invalid.?api.?key/i.test(raw)) {
+    return { key:'model', title:'模型不可用或无权访问', text:'模型接口拒绝了请求。项目数据未丢失。', next:'检查 .env 的 LLM_MODEL 是否在当前账户可用列表、LLM_API_KEY 是否有效；更换可用模型后重启服务。', raw, retry:true };
+  }
+  if (status === 402 || /insufficient_credits|余额不足|credit/i.test(raw)) {
+    return { key:'quota', title:'模型账户额度不足', text:'模型账户额度不足。项目数据未丢失。', next:'充值或换用免费额度内模型后重启服务。', raw, retry:true };
   }
   if (status >= 500) {
     return { key:'server', title:'服务端出错', text:`服务端出错（${status}）。`, next:'稍后重试；反复出现请查看后端日志。', raw, retry:true };
@@ -1571,7 +1583,7 @@ async function health() {
   }
 }
 
-/* ================= 对话缓存（localStorage） ================= */
+/* ================= 对话缓存（localStorage + 服务端 /chat/log） ================= */
 function chatKey(id) { return 'cm.chat.' + id; }
 function loadChat(id) {
   if (!id) return [];
@@ -1582,16 +1594,51 @@ function loadChat(id) {
     return Array.isArray(arr) ? arr : [];
   } catch (_) { return []; }
 }
+let serverChatTimer = null, serverChatToken = 0;
+function queueServerChatSave(id, messages) {
+  if (!id || !Array.isArray(messages)) return;
+  const token = ++serverChatToken;
+  clearTimeout(serverChatTimer);
+  serverChatTimer = setTimeout(async () => {
+    if (token !== serverChatToken) return; // 只发送最后一次快照
+    try { await put('/api/projects/' + encodeURIComponent(id) + '/chat/log', { messages:messages.slice(-CHAT_MAX) }); }
+    catch (_) {} // 服务端不可用时静默降级为本地缓存
+  }, 350);
+}
 function saveChat() {
   if (!S.currentId) return;
   let arr = S.chat.slice(-CHAT_MAX);
   const trySave = (a) => { try { localStorage.setItem(chatKey(S.currentId), JSON.stringify(a)); return true; } catch (_) { return false; } };
-  if (trySave(arr)) return;
-  arr = S.chat.slice(-20);
-  if (trySave(arr)) return;
-  trySave(S.chat.slice(-1));
+  if (!trySave(arr)) { if (!trySave(S.chat.slice(-20))) trySave(S.chat.slice(-1)); }
+  queueServerChatSave(S.currentId, arr);
+}
+/* 服务端对话历史为权威来源：换浏览器 / 清缓存后仍可恢复；
+   首次访问无日志时后端从项目 outputs 回填历史交付（原始输入未保存，如实标注）。 */
+async function syncServerChat(id, token) {
+  if (!id || S.currentId !== id) return;
+  try {
+    const d = await get('/api/projects/' + encodeURIComponent(id) + '/chat/log');
+    if (token !== projectLoadToken || S.currentId !== id) return;
+    const server = Array.isArray(d.messages) ? d.messages : [];
+    if (server.length) {
+      const norm = server.map((m, i) => Object.assign({}, m, {
+        seq: Number.isFinite(+m.seq) ? +m.seq : (i + 1), pending:false, expanded:false
+      }));
+      S.chat = norm;
+      S.restoredFromOutputs = norm.some(x => x.restored_from_outputs);
+      try { localStorage.setItem(chatKey(id), JSON.stringify(norm)); } catch (_) {}
+      renderMessages(true);
+    } else {
+      const local = loadChat(id);
+      if (local.length) {
+        try { await put('/api/projects/' + encodeURIComponent(id) + '/chat/log', { messages:local.slice(-CHAT_MAX) }); }
+        catch (_) {}
+      }
+    }
+  } catch (_) { /* 接口不可用时沿用本地缓存，不影响项目载入 */ }
 }
 function pushMsg(m) {
+  if (m.role === 'user') S.restoredFromOutputs = false;
   S.chat.push(m);
   if (S.chat.length > CHAT_MAX) S.chat = S.chat.slice(-CHAT_MAX);
   saveChat();
@@ -1693,6 +1740,7 @@ async function selectProject(id, opts = {}) {
   if (id !== S.currentId) {
     S.currentId = id;
     S.lastDelivery = null; S.spec = null; S.specDirty = false;
+    S.restoredFromOutputs = false;
     S.filters = new Set(); S.groupBySource = false;
   }
   // 立即记住上次选中的项目（不依赖 setInterval，刷新后可稳定恢复）
@@ -1713,10 +1761,12 @@ async function selectProject(id, opts = {}) {
     $('crumb').append(el('span', { text:'／' + p.id }));
     $('btnCopyId').hidden = false;
     document.title = `${p.title || '未命名项目'} — CineMind AI`;
-    // 对话：按项目缓存恢复
+    // 对话：先按本地缓存渲染，再以服务端 /chat/log 为准同步（清缓存 / 换浏览器后仍可恢复）
     S.chat = loadChat(id);
     renderMessages(true);
-    // 已知最近一次交付（来自事件流）
+    await syncServerChat(id, loadToken);
+    if (loadToken !== projectLoadToken || S.currentId !== id) return;
+    // 已知最近一次交付（来自事件流 / 服务端恢复的消息）
     S.lastDelivery = deriveDeliveryFromProject(p);
     // 恢复本标签页未体检的规格草稿
     let draft = null, base = null;
@@ -1896,7 +1946,10 @@ function renderMessages(restored) {
     return;
   }
   const f = frag();
-  if (restored) {
+  if (restored && S.restoredFromOutputs) {
+    f.appendChild(el('div', { class:'banner banner--info', role:'note',
+      text:'以下为项目历史交付记录（原始输入未保存），由项目文件恢复。' }));
+  } else if (restored) {
     const closed = S.restoreNoticeDismissed && S.restoreNoticeDismissed[S.currentId];
     if (!closed) {
       const b = el('div', { class:'banner banner--info', role:'note' }, [
@@ -1948,6 +2001,7 @@ function messageEl(m) {
     const b = el('div', { class:'bubble is-error' });
     b.appendChild(el('p', { text:m.errorTitle || '请求失败' }));
     b.appendChild(el('p', { text:m.text || '' }));
+    if (m.raw && m.raw !== (m.text || '')) b.appendChild(el('div', { class:'err-raw', text:m.raw }));
     if (m.next) b.appendChild(el('p', { text:'建议：' + m.next }));
     const acts = el('div', { class:'verdict-row' });
     if (m.needReload) acts.appendChild(el('button', { class:'btn btn--sm btn--primary', type:'button', text:'重新载入项目', onclick:onclickReloadInMsg }));
@@ -2163,7 +2217,7 @@ async function send() {
     // 用户消息标红「未送达」+ 重试；AI 气泡转为错误卡
     updateMsg(userSeq, { failed:true });
     const idx = S.chat.findIndex(x => x.seq === aiSeq);
-    if (idx >= 0) S.chat[idx] = { seq:aiSeq, role:'system', kind:'error', errorTitle:c.title, text:c.text, next:c.next,
+    if (idx >= 0) S.chat[idx] = { seq:aiSeq, role:'system', kind:'error', errorTitle:c.title, text:c.text, next:c.next, raw:c.raw,
       needReload:!!c.needReload, retryText:text, ts:Date.now() };
     saveChat();
     renderMessages(false); scrollMessages();
@@ -3016,14 +3070,25 @@ function renderHistory(body) {
   if (!outs.length) body.appendChild(emptyBlock('·', '还没有交付记录', '完成一次创作后，这里按时间列出每次交付的状态与步骤。'));
   for (let i = 0; i < outs.length; i++) {
     const o = outs[i];
+    const raw = String(o.text || '');
+    let full = raw;
+    try { if (raw.trim().startsWith('{')) full = JSON.stringify(JSON.parse(raw), null, 2); } catch (_) {}
     const card = el('div', { class:'version' }, [
       el('div', { class:'ver-line' }, [
         el('b', { text:`#${i + 1} ${fmt(o.status)}` }),
         el('span', { text:`${o.steps || 0} 步` }),
         el('span', { text:'L2 ' + (o.l2_review ? '已执行' : '未执行') })
       ]),
-      el('div', { class:'ver-text', text:(o.text || '').slice(0, 120) + ((o.text || '').length > 120 ? '…' : '') })
+      el('div', { class:'ver-text', text:raw.slice(0, 120) + (raw.length > 120 ? '…' : '') })
     ]);
+    if (raw.length > 120) {
+      const det = el('details', { class:'fold' }, [
+        el('summary', { text:'查看完整交付' }),
+        el('div', { class:'fold-body' }, [el('pre', { class:'md-pre', text:full })])
+      ]);
+      det.style.marginTop = '6px';
+      card.appendChild(det);
+    }
     body.appendChild(card);
   }
   if (hs.length) {

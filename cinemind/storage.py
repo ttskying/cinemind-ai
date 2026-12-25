@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 import re
 import tempfile
 from pathlib import Path
@@ -114,3 +115,105 @@ def export_project(project_id: str) -> dict[str, Any]:
     """导出完整项目（含所有交付与历史），供下载/备份。"""
     project = load_project(project_id)
     return project.model_dump(mode="json")
+
+
+# ---------------- 对话历史持久化（data/chats/{id}.json） ----------------
+# 对话消息不再只依赖浏览器 localStorage：换浏览器 / 清缓存 / 换 origin 后仍可从服务端恢复。
+CHATS_DIR = ROOT / "data" / "chats"
+CHAT_LOG_MAX = 50
+_ALLOWED_CHAT_KEYS = frozenset({
+    "seq", "role", "kind", "text", "ts", "status", "checks", "honest",
+    "steps", "l2", "failed", "next", "errorTitle", "needReload",
+    "retryText", "expanded", "pending", "restored_from_outputs",
+})
+
+
+def _chat_path(project_id: str) -> Path:
+    if not _SAFE_ID.match(project_id):
+        raise ValueError(f"非法 project_id：{project_id!r}（仅允许字母数字下划线连字符，≤64 字符）")
+    return CHATS_DIR / f"{project_id}.json"
+
+
+def _pretty_output_text(text: str) -> str:
+    """项目 outputs 中的候选常为 JSON 字符串，回填时美化并包成代码块，便于阅读。"""
+    t = str(text or "")
+    if t.lstrip().startswith("{"):
+        try:
+            obj = json.loads(t)
+            return "```json\n" + json.dumps(obj, ensure_ascii=False, indent=2) + "\n```"
+        except Exception:
+            return t
+    return t
+
+
+def load_chat_log(project_id: str) -> dict[str, Any]:
+    """读取对话历史；首次访问时从项目 outputs 回填历史交付，绝不虚构用户输入。"""
+    path = _chat_path(project_id)
+    if path.exists():
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if raw.get("kind") == "chat_log":
+                return {
+                    "kind": "chat_log", "project_id": project_id,
+                    "messages": list(raw.get("messages") or [])[-CHAT_LOG_MAX:],
+                    "updated_at": raw.get("updated_at") or "",
+                    "restored": bool(raw.get("restored")),
+                }
+        except Exception:
+            pass  # 损坏文件按无历史处理，随后保存会原子覆盖
+    msgs: list[dict[str, Any]] = []
+    try:
+        proj_path = _project_path(project_id)
+        if proj_path.exists():
+            raw = json.loads(proj_path.read_text(encoding="utf-8"))
+            outs = (raw.get("project") or {}).get("outputs") or []
+            for idx, o in enumerate(outs, 1):
+                checks = ((o.get("report") or {}).get("checks")
+                          or (o.get("validation") or {}).get("checks") or [])
+                msgs.append({
+                    "seq": idx, "role": "ai", "text": _pretty_output_text(o.get("text") or ""),
+                    "status": o.get("status") or "", "checks": checks,
+                    "honest": o.get("honest_note") or "", "steps": o.get("steps") or 0,
+                    "l2": bool(o.get("l2_review")), "pending": False, "expanded": False,
+                    "restored_from_outputs": True,
+                })
+    except Exception:
+        msgs = []
+    payload = {
+        "kind": "chat_log", "project_id": project_id,
+        "messages": msgs[-CHAT_LOG_MAX:],
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "restored": bool(msgs),
+    }
+    if msgs:
+        _atomic_write(path, payload)
+    return payload
+
+
+def save_chat_log(project_id: str, messages: list[dict[str, Any]]) -> dict[str, Any]:
+    """保存对话历史（整份快照，≤50 条，原子写入）。"""
+    path = _chat_path(project_id)
+    clean: list[dict[str, Any]] = []
+    for m in (messages or [])[-CHAT_LOG_MAX:]:
+        if not isinstance(m, dict):
+            continue
+        item = {k: v for k, v in m.items() if k in _ALLOWED_CHAT_KEYS}
+        if item.get("role") not in ("user", "ai", "system"):
+            continue
+        item["seq"] = int(item.get("seq") or (len(clean) + 1))
+        clean.append(item)
+    payload = {
+        "kind": "chat_log", "project_id": project_id, "messages": clean,
+        "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "restored": any(bool(x.get("restored_from_outputs")) for x in clean),
+    }
+    _atomic_write(path, payload)
+    return payload
+
+
+def delete_chat_log(project_id: str) -> bool:
+    path = _chat_path(project_id)
+    if not path.exists():
+        return False
+    path.unlink()
+    return True

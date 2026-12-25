@@ -37,10 +37,13 @@ from provider import ModelProvider
 import progress as progress_mod
 from storage import (
     append_delivery,
+    delete_chat_log,
     delete_project,
     export_project,
     list_projects,
+    load_chat_log,
     load_project,
+    save_chat_log,
     save_project,
 )
 
@@ -67,6 +70,10 @@ class CreateProjectRequest(BaseModel):
     id: str | None = None
     title: str = "未命名项目"
     brief: dict[str, Any] = Field(default_factory=dict)
+
+
+class ChatLogRequest(BaseModel):
+    messages: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class ChatRequest(BaseModel):
@@ -207,6 +214,7 @@ def get_project(project_id: str) -> dict[str, Any]:
 def remove_project(project_id: str) -> dict[str, Any]:
     if not delete_project(project_id):
         raise HTTPException(status_code=404, detail=f"项目不存在：{project_id}")
+    delete_chat_log(project_id)
     return {"deleted": project_id}
 
 
@@ -274,6 +282,20 @@ async def chat(project_id: str, req: ChatRequest) -> Any:
             status_code=502,
             content={"error": f"创作失败：{exc}", "project_id": project_id},
         )
+
+
+@app.get("/api/projects/{project_id}/chat/log")
+def get_chat_log(project_id: str) -> dict[str, Any]:
+    """读取对话历史；首次访问从项目 outputs 回填历史交付（不虚构用户输入）。"""
+    _get_project(project_id)
+    return load_chat_log(project_id)
+
+
+@app.put("/api/projects/{project_id}/chat/log")
+def put_chat_log(project_id: str, req: ChatLogRequest) -> dict[str, Any]:
+    """保存对话历史（≤50 条），供换浏览器 / 清缓存后恢复。"""
+    _get_project(project_id)
+    return save_chat_log(project_id, req.messages)
 
 
 @app.get("/api/progress/{project_id}")

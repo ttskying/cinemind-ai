@@ -14,6 +14,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from dataclasses import dataclass, field
@@ -94,6 +95,29 @@ class RateLimiter:
             self._last = time.monotonic()
 
 
+def _explain_http_error(status: int, body: str) -> str:
+    """把上游 HTTP 错误翻译成可执行中文说明；绝不泄露 Authorization 头或密钥。"""
+    upstream = ""
+    try:
+        obj = json.loads(body)
+        err = obj.get("error") if isinstance(obj, dict) else None
+        if isinstance(err, dict):
+            upstream = str(err.get("message") or err.get("code") or "")
+        elif isinstance(err, str):
+            upstream = err
+        elif isinstance(obj, dict):
+            upstream = str(obj.get("message") or obj.get("detail") or "")
+    except Exception:
+        upstream = ""
+    upstream = upstream.strip().replace("\n", " ")[:400]
+    hint = {
+        401: "API Key 无效或已过期（401）：检查 .env 的 LLM_API_KEY。",
+        402: "模型账户余额不足（402）：充值或换用免费额度内模型。",
+        403: "模型不可用或无访问权限（403）：检查 .env 的 LLM_MODEL 是否在当前账户可用列表内（免费账户只能使用免费列表模型）。",
+    }.get(status, f"模型服务暂时不可用（{status}）：" if status >= 500 else f"模型请求被拒绝（{status}）：")
+    return hint + ("上游说明：" + upstream if upstream else "")
+
+
 class ModelProvider:
     """外接 LLM 的统一入口。所有能力来自模型档案，未知按不支持。"""
 
@@ -142,14 +166,18 @@ class ModelProvider:
                 if attempt < self._max_retries - 1:
                     continue
                 raise RuntimeError(f"模型连接超时：{exc}") from exc
-            if resp.status_code == 429:
-                if attempt < self._max_retries - 1:
-                    # 不再额外 sleep(retry_after)：下一轮循环开头的 limiter.wait()
-                    # 已按 interval（=retry_after=60s）等待。双重 sleep 会让一次
-                    # 429 退化成 120s，连续两次即 240s，表现为"卡死"。
-                    continue
-                raise RuntimeError("模型限流：重试耗尽，请降低调用频率或升级配额")
-            resp.raise_for_status()
+            if resp.status_code >= 400:
+                detail = _explain_http_error(resp.status_code, resp.text)
+                if resp.status_code == 429:
+                    if attempt < self._max_retries - 1:
+                        # 不再额外 sleep(retry_after)：下一轮循环开头的 limiter.wait()
+                        # 已按 interval（=retry_after=60s）等待。双重 sleep 会让一次
+                        # 429 退化成 120s，连续两次即 240s，表现为"卡死"。
+                        continue
+                    base = "模型限流：重试耗尽（429），请降低调用频率或升级配额。"
+                    up = "上游说明：" + detail.split("上游说明：", 1)[1] if "上游说明：" in detail else ""
+                    raise RuntimeError(base + up)
+                raise RuntimeError(detail)
             return resp.json()
         raise RuntimeError("模型请求失败")
 

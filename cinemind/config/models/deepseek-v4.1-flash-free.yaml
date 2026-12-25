@@ -1,0 +1,40 @@
+# 模型能力档案：deepseek-v4.1-flash-free
+# 依据：2026-12-25 BeatAPI 实测（/v1/models 免费列表 + chat/completions 工具调用实测 PASS）
+# 规则：能力来自实测；unknown 禁止当作 supported
+
+id: deepseek-v4.1-flash-free
+provider: beatapi.io
+endpoint: https://api.beatapi.io/v1/chat/completions
+api_style: openai-compatible
+verified_at: 2026-12-25
+
+verification:
+  models_endpoint: PASS
+  chat_completions: PASS
+  function_calling: PASS       # 实测 finish_reason=tool_calls，参数正确生成
+  structured_output: unknown   # 尚未实测，按 unknown 处理（禁止静默放行）
+
+capabilities:
+  text_generation: true
+  reasoning: unknown
+  function_calling: true
+  structured_output: unknown
+  vision: unknown
+  native_audio: false
+  streaming: unknown
+
+limits:
+  rate_limit_rpm: 1            # 免费模型：1 次成功请求/分钟（硬约束）
+  rate_limit_rpm_after_topup: 10
+  retry_after_seconds: 60
+  max_tokens: unknown
+  context_window: unknown
+
+prompt:
+  preferred_language: zh
+  system_prompt_support: true
+
+notes:
+  - "2026-12-25 实测 hy4-flash-free 已从免费额度下架（403 not available on free credit），免费层改用此模型"
+  - "免费层限速 1 RPM；Agent 循环多步调用可能需逐分钟等待，充值后可到 10 RPM"
+  - "未实测能力一律按 unknown，禁止静默当作 supported"
