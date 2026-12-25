@@ -200,7 +200,17 @@ def save_chat_log(project_id: str, messages: list[dict[str, Any]]) -> dict[str, 
         item = {k: v for k, v in m.items() if k in _ALLOWED_CHAT_KEYS}
         if item.get("role") not in ("user", "ai", "system"):
             continue
-        item["seq"] = int(item.get("seq") or (len(clean) + 1))
+        # 前端 msgSeq() 生成的 seq 可能是字符串 ID（如 my2uexloa3uv），必须原样保留
+        seq = item.get("seq")
+        if seq is None or seq == "" or isinstance(seq, bool):
+            item["seq"] = len(clean) + 1
+        elif isinstance(seq, int):
+            item["seq"] = seq
+        else:
+            try:
+                item["seq"] = int(seq)
+            except (TypeError, ValueError):
+                item["seq"] = str(seq)[:64]
         clean.append(item)
     payload = {
         "kind": "chat_log", "project_id": project_id, "messages": clean,

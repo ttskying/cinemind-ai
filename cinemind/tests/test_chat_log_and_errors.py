@@ -46,6 +46,22 @@ def test_chat_log_backfill_and_roundtrip(monkeypatch, tmp_path):
     assert client.get("/api/projects/T_CHAT_001/chat/log").status_code == 404
 
 
+def test_chat_log_preserves_string_seq(monkeypatch, tmp_path):
+    """前端 msgSeq() 生成字符串序号时，PUT/GET 不得触发 int() ValueError 500。"""
+    monkeypatch.setattr(storage, "PROJECTS_DIR", tmp_path / "projects")
+    monkeypatch.setattr(storage, "CHATS_DIR", tmp_path / "chats")
+    storage.save_project(Project(id="T_CHAT_002", title="字符串序号测试"))
+    client = TestClient(app_module.app)
+    msgs = [
+        {"seq": "my2uexloa3uv", "role": "user", "text": "历史要求"},
+        {"seq": "k8f3jp2q9wz1", "role": "ai", "text": "已记录"},
+    ]
+    w = client.put("/api/projects/T_CHAT_002/chat/log", json={"messages": msgs})
+    assert w.status_code == 200, w.text
+    g = client.get("/api/projects/T_CHAT_002/chat/log").json()
+    assert [m["seq"] for m in g["messages"]] == ["my2uexloa3uv", "k8f3jp2q9wz1"]
+
+
 def test_explain_http_error_403_carries_upstream_without_secret():
     body = json.dumps({
         "error": {

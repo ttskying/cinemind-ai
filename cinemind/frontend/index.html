@@ -1625,7 +1625,7 @@ async function syncServerChat(id, token) {
     const server = Array.isArray(d.messages) ? d.messages : [];
     if (server.length) {
       const norm = server.map((m, i) => Object.assign({}, m, {
-        seq: Number.isFinite(+m.seq) ? +m.seq : (i + 1), pending:false, expanded:false
+        seq: (m.seq !== undefined && m.seq !== null && m.seq !== '') ? m.seq : (i + 1), pending:false, expanded:false
       }));
       S.chat = norm;
       S.restoredFromOutputs = norm.some(x => x.restored_from_outputs);
@@ -1975,8 +1975,8 @@ function applyClamp() {
   const box = $('messages');
   if (!box) return;
   for (const w of box.querySelectorAll('.bubble-body[data-seq]')) {
-    const seq = +w.dataset.seq;
-    const m = S.chat.find(x => x.seq === seq);
+    const seq = w.dataset.seq;
+    const m = S.chat.find(x => String(x.seq) === seq);
     if (!m || m.pending || m.role !== 'ai') continue;
     w.classList.remove('clamp');
     const over = w.scrollHeight > CLAMP_PX + 24;
